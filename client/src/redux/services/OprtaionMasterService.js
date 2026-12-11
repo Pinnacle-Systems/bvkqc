@@ -58,7 +58,7 @@ const operationmaterApi = createApi({
     }),
     updateOperation: builder.mutation({
       query: (payload) => {
-        const { id, ...body } = payload;
+        const { id } = payload;
         return {
           url: `${OPERATION_API}/${id}`,
           method: "PUT",

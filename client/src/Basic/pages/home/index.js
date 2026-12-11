@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Sidebar,  Header, HomePage } from "../../components";
 import Modal from "../../../UiComponents/Modal";
 import { BranchAndFinyearForm, LogoutConfirm } from "../../components";
@@ -24,6 +24,14 @@ const Home = () => {
   );
   const dispatch = useDispatch();
   const openTabs = useSelector((state) => state.openTabs);
+
+  // Open a default tab when none is open. Must run as an effect, not inside JSX
+  // (dispatch() returns the action object, which React cannot render as a child).
+  useEffect(() => {
+    if (isSuperAdmin || openTabs.tabs.length !== 0) return;
+    const isVendorOrManufacture = userRole === "MANUFACTURE" || userRole === "VENDOR";
+    dispatch(push({ name: isVendorOrManufacture ? "HOMEPAGE" : "DASHBOARD" }));
+  }, [openTabs.tabs.length, isSuperAdmin, userRole, dispatch]);
 
   const handleCloseDropdowns = () => {
     if (isOpen) setIsOpen(false);
@@ -80,8 +88,6 @@ const Home = () => {
               <div className="p-2">
                 <ActiveTabList />
               </div>
-              {openTabs.tabs.length === 0 &&
-                dispatch(push({ name: "HOMEPAGE" }))}
             </div>
           ) : (
             <div className="h-screen" onClick={handleCloseDropdowns}>
@@ -100,8 +106,6 @@ const Home = () => {
               <div className="p-2">
                 <ActiveTabList />
               </div>
-              {openTabs.tabs.length === 0 &&
-                dispatch(push({ name: "DASHBOARD" }))}
             </div>
           )}
         </div>

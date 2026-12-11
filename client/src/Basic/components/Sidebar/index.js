@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, LayoutDashboard, PanelLeftClose, PanelRightClose, Settings, Table, UserRoundPen, Grtransaction } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutDashboard, PanelLeftClose, PanelRightClose, Settings, Table, UserRoundPen } from 'lucide-react';
 import './Sidebar.css';
 import secureLocalStorage from 'react-secure-storage';
 import { toast } from 'react-toastify';
@@ -129,7 +129,7 @@ const Sidebar = ({ isOpen, setIsOpen, isMainDropdownOpen, setIsMainDropdownOpen 
           }
           setIsOpen(!isOpen);
         }}
-        className="fixed z-[99] top-[28.5%] left-0 bg-gradient-to-r from-indigo-600 to-indigo-500 text-white w-8 h-12 flex items-center justify-center rounded-r-xl shadow-lg cursor-pointer transition-all duration-300 hover:from-indigo-700 hover:to-indigo-600 hover:shadow-xl hover:w-9"
+        className="fixed z-[99] top-[28.5%] left-0 bg-[#495057] text-white w-8 h-12 flex items-center justify-center rounded-r-xl shadow-lg cursor-pointer transition-all duration-300 hover:bg-[#343A40] hover:shadow-xl hover:w-9"
       >
         {isOpen ? (
           <ArrowLeftCircle size={22} className="text-white transition-all duration-300" />
@@ -140,12 +140,12 @@ const Sidebar = ({ isOpen, setIsOpen, isMainDropdownOpen, setIsMainDropdownOpen 
       
       {isOpen && (
         <div
-          className={`fixed z-[999] top-[16.5%] left-[1.5rem] bg-gradient-to-b from-indigo-700 to-indigo-600 text-white w-[80px] ${
+          className={`fixed z-[999] top-[16.5%] left-[1.5rem] bg-[#343A40] text-white w-[80px] ${
             isMainDropdownOpen ? "h-[450px]" : "h-auto"
           } rounded-xl py-4 flex flex-col items-center shadow-xl transition-all duration-300`}
         >
           <div
-            className="text-white hover:bg-indigo-500/30 cursor-pointer mb-4 flex flex-col items-center p-2 rounded-lg w-full transition-colors"
+            className="text-white hover:bg-white/10 cursor-pointer mb-4 flex flex-col items-center p-2 rounded-lg w-full transition-colors"
             onClick={() => navigate("/home")}
           >
             <LayoutDashboard size={22} className="mb-1" />
@@ -159,8 +159,8 @@ const Sidebar = ({ isOpen, setIsOpen, isMainDropdownOpen, setIsMainDropdownOpen 
                 setIsMainDropdownOpen(true);
                 setName(ele.heading);
               }}
-              className={`hover:bg-indigo-500/30 cursor-pointer my-1 flex flex-col items-center p-2 rounded-lg w-full transition-colors ${
-                name === ele.heading ? 'bg-indigo-500/30' : ''
+              className={`hover:bg-white/10 cursor-pointer my-1 flex flex-col items-center p-2 rounded-lg w-full transition-colors ${
+                name === ele.heading ? 'bg-white/15' : ''
               }`}
             >
               {React.cloneElement(ele.logo, { className: "mb-1" })}

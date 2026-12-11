@@ -383,8 +383,6 @@ export async function classListData(data) {
 export function handleMailSend(blob, mailAddress, subject, fileName, logo, heading) {
 
 
-  const path = require('path');
-
   let blobData = new Blob([blob], { type: 'application/pdf' });
   let file = new File([blobData], 'document.pdf', { type: 'application/pdf' });
   let form = new FormData();

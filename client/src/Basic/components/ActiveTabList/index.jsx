@@ -19,7 +19,7 @@ import {
   Dashboard,
   Role,
   LineMaster,OrderImport,Allocation,Aql,SevenPointReport,
-  LineAllocation,DefectMaster,DefectCorrectionmaster,
+  DefectMaster,DefectCorrectionmaster,
   InchargeLineListMaster,
   OperationMaster
 

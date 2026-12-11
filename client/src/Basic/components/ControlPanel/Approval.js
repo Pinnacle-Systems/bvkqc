@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { useAddApproverMutation, useAddPercentageMutation, useGetPercentageByIdQuery, useGetPercentageQuery, useUpdatePercentageMutation } from "../../../redux/uniformService/Percentage";
+import { useAddPercentageMutation, useGetPercentageByIdQuery, useGetPercentageQuery, useUpdatePercentageMutation } from "../../../redux/uniformService/Percentage";
 
 import { CheckBox, Modal, MultiSelectDropdown, TextInput, ToggleButton } from "../../../Inputs";
 import Mastertable from "../MasterTable/Mastertable";

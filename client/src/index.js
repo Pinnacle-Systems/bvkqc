@@ -7,7 +7,6 @@ import { ToastContainer } from 'react-toastify';
 import store from './redux/store';
 import { Provider } from 'react-redux';
 import { Font } from '@react-pdf/renderer'
-import { Toaster } from 'react-hot-toast';
 
 Font.register({
   family: 'Times-Roman',
