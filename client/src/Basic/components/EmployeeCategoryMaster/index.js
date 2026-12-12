@@ -10,11 +10,17 @@ import {
 
 import { toast } from "react-toastify";
 import { TextInput, Modal, ToggleButton } from "../../../Inputs";
-import Mastertable from "../MasterTable/Mastertable";
-import MastersForm from "../MastersForm/MastersForm";
+import CompactMasterTable from "../CompactMaster/CompactMasterTable";
+import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
 import { statusDropdown } from "../../../Utils/DropdownData";
 
-const MODEL = "Employee Designation Master";
+const TABLE_COLUMNS = [
+  { key: "sno", header: "S.No", width: 70, type: "sno" },
+  { key: "code", header: "Code", width: 140, type: "text", searchable: true },
+  { key: "name", header: "Designation Name", width: 230, type: "text", searchable: true },
+  { key: "active", header: "Status", width: 97, type: "status" },
+];
+
 const PARTIAL_SAVE_KEY = "partialDesignationSaves";
 
 export default function Form() {
@@ -28,7 +34,6 @@ export default function Form() {
   const [code, setCode] = useState("");
   const [active, setActive] = useState(true);
   const [errors, setErrors] = useState({});
-  const [searchValue, setSearchValue] = useState("");
   const childRecord = useRef(0);
   useEffect(() => {
     const savedPartial = secureLocalStorage.getItem(PARTIAL_SAVE_KEY);
@@ -46,13 +51,12 @@ export default function Form() {
       sessionStorage.getItem("sessionId") + "currentBranchId"
     ),
   };
-  console.log(params.companyId, "companyId");
   // Existing queries and mutations
   const {
     data: allData,
     isLoading,
     isFetching,
-  } = useGetEmployeeCategoryQuery({ params, searchParams: searchValue });
+  } = useGetEmployeeCategoryQuery({ params, searchParams: "" });
 
   const {
     data: singleData,
@@ -64,6 +68,8 @@ export default function Form() {
   const [updateData] = useUpdateEmployeeCategoryMutation();
   const [removeData] = useDeleteEmployeeCategoryMutation();
 
+  // Partial-save button is not exposed in the compact form UI; kept for the saved-drafts report.
+  // eslint-disable-next-line no-unused-vars
   const handlePartialSave = () => {
     const partialData = {
       name,
@@ -109,12 +115,12 @@ export default function Form() {
         setReadOnly(false);
         setName("");
         setCode("");
-        setActive(id ? data?.active : true);
+        setActive(true);
       } else {
         setReadOnly(true);
         setName(data?.name || "");
         setCode(data?.code || "");
-        setActive(id ? data?.active : true);
+        setActive(data?.active ?? true);
       }
     },
     [id]
@@ -139,19 +145,26 @@ export default function Form() {
     return false;
   };
 
+  // Returns true only when the server accepted the record.
   const handleSubmitCustom = async (callback, data, text) => {
     try {
-      let returnData = await callback(data).unwrap();
-      onNew();
+      const result = await callback(data).unwrap();
+      if (result?.statusCode === 1) {
+        toast.error(result?.message || "Operation failed");
+        return false;
+      }
 
       if (partialId) {
         deletePartialSave(partialId);
         setPartialId(null);
       }
 
-      toast.success(text + "Successfully");
+      toast.success(text + " Successfully");
+      return true;
     } catch (error) {
-      console.log("handle");
+      console.error("Save failed:", error);
+      toast.error("Operation failed");
+      return false;
     }
   };
 
@@ -162,20 +175,15 @@ export default function Form() {
     }
     if (!window.confirm("Are you sure save the details ...?")) return;
 
-    try {
-      if (id) {
-        await handleSubmitCustom(updateData, data, "Updated");
-      } else {
-        await handleSubmitCustom(addData, data, "Added");
-      }
-      if (!exitAfterSave) {
-        onNew();
-      } else {
-        setForm(false);
-        setId("");
-      }
-    } catch (error) {
-      console.error("Save failed:", error);
+    const success = id
+      ? await handleSubmitCustom(updateData, data, "Updated")
+      : await handleSubmitCustom(addData, data, "Added");
+    if (!success) return;
+
+    if (exitAfterSave) {
+      closeForm();
+    } else {
+      onNew();
     }
   };
 
@@ -213,9 +221,16 @@ export default function Form() {
     setPartialId(null);
     setReadOnly(false);
     setForm(true);
-    setSearchValue("");
-     setName("");
-     setCode("")
+    setName("");
+    setCode("");
+    setActive(true);
+  };
+
+  const closeForm = () => {
+    setForm(false);
+    setId("");
+    setErrors({});
+    setPartialId(null);
   };
 
   function onDataClick(id) {
@@ -302,149 +317,95 @@ export default function Form() {
     </Modal>
   );
 
-  const tableHeaders = [
-    "S.NO",
-    "Code",
-    "Employee Designation",
-    "Status",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-  ];
-
-  const tableDataNames = [
-    "index+1",
-    "dataObj.code",
-    "dataObj.name",
-    "dataObj.active ? ACTIVE : INACTIVE",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-  ];
+  const modalTitle = !id
+    ? "Add New Designation"
+    : readOnly
+    ? "View Designation"
+    : "Edit Designation";
 
   return (
-    <div onKeyDown={handleKeyDown}>
-      <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center px-0.5">
-        <h1 className="text-2xl font-bold text-gray-800">
+    <div onKeyDown={handleKeyDown} className="px-0">
+      <div className="w-full flex justify-between mb-2 my-2 bg-white mx-1 p-2 items-center">
+        <h1 className="text-[17px] font-bold text-gray-800">
           Employee Designation Master
         </h1>
         <div className="flex items-center">
+          {partialSaves.length > 0 && (
+            <button
+              onClick={() => setPartialReportOpen(true)}
+              className="mr-3 hover:bg-yellow-500 hover:text-white text-xs px-3 py-1 border border-yellow-500 text-yellow-600 rounded shadow-md"
+            >
+              Partial Saves ({partialSaves.length})
+            </button>
+          )}
           <button
-            onClick={() => setPartialReportOpen(true)}
-            className="mr-3 hover:bg-yellow-500 hover:text-white text-xs px-3 py-1 border border-yellow-500 text-yellow-600 rounded shadow-md"
+            onClick={onNew}
+            className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
           >
-            Partial Saves ({partialSaves.length})
-          </button>
-          <button
-            onClick={() => {
-              setForm(true);
-              onNew();
-            }}
-            className="hover:bg-indigo-500 bg-white hover:text-white text-xs px-3 py-1 border border-indigo-600 text-indigo-600 rounded shadow-md"
-          >
-            +Add New Designation
+            + Add New Designation
           </button>
         </div>
       </div>
       <div className="w-full flex items-start">
-        <Mastertable
-          header={"Employee Designation list"}
-          searchValue={searchValue}
-          setSearchValue={setSearchValue}
-          onDataClick={onDataClick}
-          tableHeaders={tableHeaders}
-          tableDataNames={tableDataNames}
-          data={allData?.data}
-          loading={isLoading || isFetching}
-          setReadOnly={setReadOnly}
-          deleteData={deleteData}
-        />
-
-        <div>
-          {form === true && (
-            <Modal
-              isOpen={form}
-              form={form}
-              widthClass={"w-[40%] h-[50%]"}
-              onClose={() => {
-                setForm(false);
-                setErrors({});
-                setPartialId(null);
-              }}
-            >
-              <MastersForm
-                onNew={onNew}
-                onClose={() => {
-                  setForm(false);
-                  setSearchValue("");
-                  setId(false);
-                  setPartialId(null);
-                }}
-                model={MODEL}
-                childRecord={childRecord.current}
-                saveData={saveData}
-                setForm={setForm}
-                setReadOnly={setReadOnly}
-                deleteData={deleteData}
-                readOnly={readOnly}
-                emptyErrors={() => setErrors({})}
-                partialSave={handlePartialSave}
-                partialId={partialId}
-              >
-                <fieldset className="rounded border border-gray-300 p-4 mt-4 shadow-sm bg-white">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <TextInput
-                      name="Designation Name"
-                      type="text"
-                      value={name}
-                      setValue={setName}
-                      required={true}
-                      readOnly={readOnly}
-                      disabled={childRecord.current > 0}
-                    />
-
-                    <TextInput
-                      name="Code"
-                      type="text"
-                      value={code}
-                      setValue={setCode}
-                      required={true}
-                      readOnly={readOnly}
-                      disabled={childRecord.current > 0}
-                    />
-                  </div>
-
-                  <div className="mt-4">
-                    <ToggleButton
-                      name="Status"
-                      options={statusDropdown}
-                      value={active}
-                      setActive={setActive}
-                      required={true}
-                      readOnly={readOnly}
-                    />
-                  </div>
-                </fieldset>
-              </MastersForm>
-            </Modal>
-          )}
+        <div className="w-full">
+          <CompactMasterTable
+            columns={TABLE_COLUMNS}
+            onDataClick={onDataClick}
+            data={allData?.data}
+            loading={isLoading || isFetching}
+            setReadOnly={setReadOnly}
+            deleteData={deleteData}
+          />
         </div>
+
+        {form && (
+          <CompactMasterFormModal
+            title={modalTitle}
+            onClose={closeForm}
+            onSaveAndClose={() => saveData(true)}
+            onSaveAndNew={() => saveData(false)}
+            setReadOnly={setReadOnly}
+            deleteData={deleteData}
+            readOnly={readOnly}
+            childRecord={childRecord.current}
+          >
+            <div className="[&_label]:font-semibold [&_label]:text-gray-800">
+              <div className="grid grid-cols-1 sm:grid-cols-[1.85fr_1fr] gap-x-5">
+                <TextInput
+                  name="Designation Name"
+                  type="text"
+                  value={name}
+                  setValue={setName}
+                  required={true}
+                  readOnly={readOnly}
+                  disabled={childRecord.current > 0}
+                />
+                <TextInput
+                  name="Code"
+                  type="text"
+                  value={code}
+                  setValue={setCode}
+                  required={true}
+                  readOnly={readOnly}
+                  disabled={childRecord.current > 0}
+                />
+              </div>
+              <div>
+                <label className="block text-xs mb-1.5">
+                  Status<span className="text-red-500">*</span>
+                </label>
+                <ToggleButton
+                  name="Status"
+                  options={statusDropdown}
+                  value={active}
+                  setActive={setActive}
+                  required={true}
+                  readOnly={readOnly || childRecord.current > 0}
+                />
+              </div>
+            </div>
+          </CompactMasterFormModal>
+        )}
       </div>
       <PartialReport />
     </div>

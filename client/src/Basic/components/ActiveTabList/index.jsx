@@ -27,7 +27,7 @@ import {
 import useOutsideClick from "../../../CustomHooks/handleOutsideClick";
 import secureLocalStorage from "react-secure-storage";
 
-const ActiveTabList = () => {
+const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
   const openTabs = useSelector((state) => state.openTabs);
 
   const dispatch = useDispatch();
@@ -88,31 +88,31 @@ const ActiveTabList = () => {
   return (
     <>
 
-      <div className="relative mt-[55px] bg-[f1f1f0] p-1 rounded-md">
-        <div className="flex justify-between items-center">
-          <div className="flex gap-1 overflow-x-auto scrollbar-hide">
+      <div className={`relative ${topMargin} bg-[f1f1f0] rounded-md`}>
+        <div className="flex justify-between items-center bg-[#f1f1f0]">
+          <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide px-0.5 py-0.3">
             {(currentShowingTabs)?.map((tab, index) => (
               <div
                 key={index}
-                className={`flex items-center rounded-md transition-all ${tab.active
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
+                className={`flex items-center flex-shrink-0 rounded-full border border-gray-500 transition-all ${tab.active
+                    ? "bg-gray-500 text-white"
+                    : "bg-transparent text-gray-600 hover:bg-gray-200"
                   }`}
               >
                 <button
                   onClick={() => dispatch(push({ name: tab.name }))}
-                  className={`px-2 py-1 text-xs font-medium ${tab.active ? "text-white" : "text-gray-700"
+                  className={`pl-2 pr-1 py-0 text-[10px] leading-4 font-medium whitespace-nowrap ${tab.active ? "text-white" : "text-gray-600"
                     }`}
                 >
                   {tab.name}
                 </button>
                 <button
-                  className="px-1 py-1 rounded-r-md hover:bg-opacity-20 hover:bg-white"
+                  className="pr-1.5 pl-0.5 py-0 flex items-center rounded-r-full hover:opacity-70"
                   onClick={() => dispatch(remove({ name: tab.name }))}
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
-                    className="h-3 w-3"
+                    className="h-2.5 w-2.5"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -120,7 +120,7 @@ const ActiveTabList = () => {
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      strokeWidth={2}
+                      strokeWidth={3}
                       d="M6 18L18 6M6 6l12 12"
                     />
                   </svg>

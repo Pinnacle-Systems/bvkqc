@@ -155,7 +155,7 @@ const Header = ({ profile, setProfile, setLogout, logout }) => {
   // ];
 
   return (
-    <div className='py-2 w-full flex justify-between items-center bg-[f1f1f0] shadow-sm fixed z-50 px-4 border-b border-gray-100'>
+    <div className='py-1 w-full flex justify-between items-center bg-[f1f1f0] shadow-sm fixed z-50 px-4 border-b border-gray-100'>
       <div className="w-32 transition-transform hover:scale-105">
         <img className="rounded-lg h-9 object-contain" src={logo} alt="Logo" />
       </div>

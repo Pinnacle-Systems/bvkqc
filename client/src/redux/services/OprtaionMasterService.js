@@ -67,11 +67,16 @@ const operationmaterApi = createApi({
       },
       invalidatesTags: ["Operation"],
     }),
+    // arg: an id (deletes that operation) or { id, byReference: true } (deletes the whole reference group)
     deleteOperation: builder.mutation({
-      query: () => ({
-        url: `${OPERATION_API}`,
-        method: "DELETE",
-      }),
+      query: (arg) => {
+        const { id, byReference } =
+          arg !== null && typeof arg === "object" ? arg : { id: arg };
+        return {
+          url: `${OPERATION_API}/${id}${byReference ? "?byReference=true" : ""}`,
+          method: "DELETE",
+        };
+      },
       invalidatesTags: ["Operation"],
     }),
   }),

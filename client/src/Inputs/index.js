@@ -118,6 +118,7 @@ export const TextInput = ({
   tabIndex = null,
   onBlur = null,
   width = "full",
+  placeholder = null,
 }) => {
   return (
     <div className={`mb-3 ${width}`}>
@@ -135,7 +136,7 @@ export const TextInput = ({
             : handleOnChange(e, setValue)
         }
         onBlur={onBlur}
-        placeholder={name}
+        placeholder={placeholder ?? name}
         readOnly={readOnly}
         disabled={disabled}
         tabIndex={tabIndex ?? undefined}

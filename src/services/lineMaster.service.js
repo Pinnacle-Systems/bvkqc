@@ -47,12 +47,19 @@ async function getSearch(req) {
             mode: "insensitive",
           },
         },
+        {
+          code: {
+            contains: searchKey,
+            mode: "insensitive",
+          },
+        },
       ],
     },
     select: {
       id: true,
       lineNo: true,
       lineName: true,
+      code: true,
       sewingMachineQty: true,
       helperQty: true,
       OperationQty: true,
@@ -66,10 +73,14 @@ async function getSearch(req) {
 
   return { statusCode: 0, data };
 }
+// Same response shape as the other masters: { statusCode: 1, message } on a validation failure.
+const fail = (message) => ({ statusCode: 1, message });
+
 async function create(body) {
   const {
     lineNo,
     lineName,
+    code,
     sewingMachineQty,
     empId,
     branchId,
@@ -79,10 +90,14 @@ async function create(body) {
     active
   } = body;
 
+  const cleanCode = String(code ?? "").trim();
+  if (!cleanCode) return fail("Code is required");
+
   const data = await prisma.lineMaster.create({
     data: {
       lineNo,
       lineName,
+      code: cleanCode,
       sewingMachineQty,
       helperQty,
       OperationQty: operatorQty,
@@ -105,6 +120,7 @@ async function update(id, body) {
   const {
     lineNo,
     lineName,
+    code,
     sewingMachineQty,
     branchId,
     helperQty,
@@ -120,11 +136,15 @@ async function update(id, body) {
 
   if (!dataFound) return NoRecordFound("Line Master");
 
+  const cleanCode = String(code ?? "").trim();
+  if (!cleanCode) return fail("Code is required");
+
   const data = await prisma.lineMaster.update({
     where: { id: parseInt(id) },
     data: {
       lineNo,
       lineName,
+      code: cleanCode,
       sewingMachineQty,
       helperQty,
       OperationQty: operatorQty,

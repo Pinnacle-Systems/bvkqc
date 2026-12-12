@@ -1,238 +1,249 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import secureLocalStorage from 'react-secure-storage';
-import toast from 'react-hot-toast';
-import FormHeader from '../../components/FormHeader';
-import FormReport from '../../components/FormReportTemplate';
-import { TextInput, ToggleButton } from '../../../Inputs';
-import { statusDropdown } from '../../../Utils/DropdownData';
-import Modal from '../../../UiComponents/Modal';
-import e from 'cors';
-import Mastertable from '../MasterTable/Mastertable';
-import MasterForm from '../MastersForm/MastersForm';
-import { useAddMachineMutation, useDeleteMachineMutation, useGetMachineByIdQuery, useGetMachineQuery, useUpdateMachineMutation } from '../../../redux/services/MachineMasterService';
+import React, { useEffect, useState, useRef, useCallback } from "react";
+import secureLocalStorage from "react-secure-storage";
+import { toast } from "react-toastify";
+import {
+  useAddMachineMutation,
+  useDeleteMachineMutation,
+  useGetMachineQuery,
+  useGetMachineByIdQuery,
+  useUpdateMachineMutation,
+} from "../../../redux/services/MachineMasterService";
+import { TextInput, ToggleButton } from "../../../Inputs";
+import { statusDropdown } from "../../../Utils/DropdownData";
+import CompactMasterTable from "../CompactMaster/CompactMasterTable";
+import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
 
-
-
-const MODEL = "Machine Master";
+const TABLE_COLUMNS = [
+  { key: "sno", header: "S.No", width: 70, type: "sno" },
+  { key: "name", header: "Name", width: 230, type: "text", searchable: true },
+  { key: "code", header: "Code", width: 140, type: "text", searchable: true },
+  { key: "active", header: "Status", width: 97, type: "status" },
+];
 
 export default function Form() {
   const [form, setForm] = useState(false);
-
-  // const [openTable, setOpenTable] = useState(false);
-
   const [readOnly, setReadOnly] = useState(false);
-  const [id, setId] = useState("")
+  const [id, setId] = useState("");
   const [name, setName] = useState("");
-  const [time, setTime] = useState("");
   const [code, setCode] = useState("");
-  const [active, setActive] = useState(false);
-  const [errors, setErrors] = useState({});
-
-  const [searchValue, setSearchValue] = useState("");
-
+  const [active, setActive] = useState(true);
   const childRecord = useRef(0);
 
-  const params = { companyId: secureLocalStorage.getItem(sessionStorage.getItem("sessionId") + "userCompanyId") }
-  const { data: allData, isLoading, isFetching } = useGetMachineQuery({ params, searchParams: searchValue });
+  const params = {
+    companyId: secureLocalStorage.getItem(
+      sessionStorage.getItem("sessionId") + "userCompanyId"
+    ),
+  };
 
+  const {
+    data: allData,
+    isLoading,
+    isFetching,
+  } = useGetMachineQuery({ params, searchParams: "" });
 
-  const { data: singleData, isFetching: isSingleFetching, isLoading: isSingleLoading } = useGetMachineByIdQuery(id, { skip: !id });
+  const {
+    data: singleData,
+    isFetching: isSingleFetching,
+    isLoading: isSingleLoading,
+  } = useGetMachineByIdQuery(id, { skip: !id });
 
   const [addData] = useAddMachineMutation();
   const [updateData] = useUpdateMachineMutation();
   const [removeData] = useDeleteMachineMutation();
 
-
-  const syncFormWithDb = useCallback((data) => {
-
-    if (!id) {
-      setReadOnly(false);
-
-      setName("");
-      setTime("");
-      setActive(id ? (data?.active ?? true) : false);
-
-      return;
-    } else {
-      setReadOnly(true)
-      setName(data?.name || "");
-      setTime(data?.time || "");
-      setCode(data?.code || "");
-      setActive(id ? (data?.active ?? false) : true);
-      childRecord.current = data?.childRecord ? data?.childRecord : 0;
-    }
-
-    // childRecord.current = data?.childRecord ? data?.childRecord : 0;
-    // if (data?.childRecord !== 0) {
-    //     setReadOnly(true)
-    // } else {
-    //     setReadOnly(false)
-    // }
-  }, [id])
-
+  const syncFormWithDb = useCallback(
+    (data) => {
+      if (!id) {
+        setReadOnly(false);
+        setName("");
+        setCode("");
+        setActive(true);
+        childRecord.current = 0;
+      } else {
+        setReadOnly(true);
+        setName(data?.name || "");
+        setCode(data?.code || "");
+        setActive(data?.active ?? true);
+        childRecord.current = data?.childRecord ? data?.childRecord : 0;
+      }
+    },
+    [id]
+  );
 
   useEffect(() => {
     syncFormWithDb(singleData?.data);
-  }, [isSingleFetching, isSingleLoading, id, syncFormWithDb, singleData])
-
-  console.log(secureLocalStorage.getItem(sessionStorage.getItem("sessionId") + "userCompanyId"), "companyId")
+  }, [isSingleFetching, isSingleLoading, id, syncFormWithDb, singleData]);
 
   const data = {
-    name, time, companyId: secureLocalStorage.getItem(sessionStorage.getItem("sessionId") + "userCompanyId"), active, id, code
-  }
+    name: name.trim(),
+    code: code.trim(),
+    active,
+    companyId: params.companyId,
+    id,
+  };
 
-  const validateData = (data) => {
-    if (data.name) {
-      return true;
-    }
-    return false;
-  }
+  const validateData = (data) => Boolean(data.name && data.code);
 
-  const handleSubmitCustom = async (callback, data, text) => {
-    try {
-      let returnData = await callback(data).unwrap();
-      setId(returnData.data.id)
-      toast.success(text + "Successfully");
-
-    } catch (error) {
-      console.log("handle")
-    }
-  }
-
-  const saveData = () => {
-    if (!validateData(data)) {
-      toast.error("Please fill all required fields...!", { position: "top-center" })
-      return
-    }
-    // if (!window.confirm("Are you sure save the details ...?")) {
-    //     return
-    // }
-    if (id) {
-      handleSubmitCustom(updateData, data, "Updated")
-    } else {
-      handleSubmitCustom(addData, data, "Added");
-    }
-  }
-
-  const deleteData = async () => {
-    if (id) {
-      // if (!window.confirm("Are you sure to delete...?")) {
-      //     return
-      // }
-      try {
-        let deldata = await removeData(id).unwrap();
-        if (deldata?.statusCode == 1) {
-          toast.error(deldata?.message)
-          return
-        }
-        setId("");
-        toast.success("Deleted Successfully");
-        setForm(false);
-      } catch (error) {
-        toast.error("something went wrong")
-        setForm(false);
-      }
-      ;
-    }
-  }
-
-  const handleKeyDown = (event) => {
-    let charCode = String.fromCharCode(event.which).toLowerCase();
-    if ((event.ctrlKey || event.metaKey) && charCode === 's') {
-      event.preventDefault();
-      saveData();
-    }
-  }
-
+  // Clears the form for a fresh entry and keeps the modal open.
   const onNew = () => {
     setId("");
     setReadOnly(false);
     setForm(true);
-    setSearchValue("");
+    setName("");
+    setCode("");
+    setActive(true);
   };
 
-  function onDataClick(id) {
-    setId(id);
-    setForm(true);
-  }
-  const tableHeaders = [
-    "S.NO", "Name", "Code", "Status", " ", " ", " ", " ", " ", " ", " ", " ", " ", " ", " "
-  ]
-  const tableDataNames = ["index+1", "dataObj.name", "dataObj.code", 'dataObj.active ? ACTIVE : INACTIVE', " ", " ", " ", " ", " ", " ", " ", " ", " ", " ", " "]
+  const closeForm = () => {
+    setForm(false);
+    setId("");
+  };
 
+  // Returns true only when the server accepted the record.
+  const submit = async (callback, text) => {
+    try {
+      const result = await callback(data).unwrap();
+      if (result?.statusCode === 1) {
+        toast.error(result?.message || "Operation failed");
+        return false;
+      }
+      toast.success(`${text} Successfully`);
+      return true;
+    } catch (error) {
+      console.error("Error:", error);
+      toast.error("Operation failed");
+      return false;
+    }
+  };
+
+  const saveData = async (exitAfterSave = false) => {
+    if (!validateData(data)) {
+      toast.error("Please fill all required fields...!");
+      return;
+    }
+    if (!window.confirm("Are you sure save the details ...?")) return;
+
+    const success = id
+      ? await submit(updateData, "Updated")
+      : await submit(addData, "Added");
+    if (!success) return;
+
+    if (exitAfterSave) closeForm();
+    else onNew();
+  };
+
+  const deleteData = async () => {
+    if (!id) return;
+
+    if (childRecord.current > 0) {
+      toast.error("Cannot delete - child records exist");
+      return;
+    }
+    if (!window.confirm("Are you sure to delete...?")) return;
+
+    try {
+      const deldata = await removeData(id).unwrap();
+      if (deldata?.statusCode === 1) {
+        toast.error(deldata?.message);
+        return;
+      }
+      toast.success("Deleted Successfully");
+      closeForm();
+    } catch (error) {
+      toast.error("Something went wrong");
+      console.error("Delete error:", error);
+    }
+  };
+
+  const handleKeyDown = (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      if (form && !readOnly) saveData();
+    }
+  };
+
+  const onDataClick = (rowId) => {
+    setId(rowId);
+    setForm(true);
+  };
+
+  const modalTitle = !id
+    ? "Add New Machine"
+    : readOnly
+    ? "View Machine"
+    : "Edit Machine";
 
   return (
-    <div onKeyDown={handleKeyDown} className='px-5'>
-      <div className='w-full flex justify-between mb-2 items-center px-0.5'>
-        <h5 className='my-1 text-xl'>Machine Master</h5>
-        <div className='flex items-center'>
-          <button onClick={() => { setForm(true); onNew() }} className='bg-green-500 text-white px-3 py-1 button rounded shadow-md'>+ New</button>
-        </div>
+    <div onKeyDown={handleKeyDown} className="px-0">
+      <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
+        <h1 className="text-[17px] font-bold text-gray-800">Machine Master</h1>
+        <button
+          onClick={onNew}
+          className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
+        >
+          + Add New Machine
+        </button>
       </div>
-      <div className='w-full flex items-start'>
 
-        <Mastertable
-          header={'Machine Details'}
-          searchValue={searchValue}
-          setSearchValue={setSearchValue}
+      <div className="w-full">
+        <CompactMasterTable
+          columns={TABLE_COLUMNS}
           onDataClick={onDataClick}
-          // setOpenTable={setOpenTable}
-          tableHeaders={tableHeaders}
-          tableDataNames={tableDataNames}
           data={allData?.data}
-        // loading={
-        //   isLoading || isFetching
-        // }
+          loading={isLoading || isFetching}
+          setReadOnly={setReadOnly}
+          deleteData={deleteData}
         />
-
-        <div>
-          {form === true && <Modal isOpen={form} form={form} widthClass={"w-[40%] h-[40%]"} onClose={() => { setForm(false); setErrors({}); }}>
-            <MasterForm
-              onNew={onNew}
-              onClose={() => {
-                setForm(false);
-                setSearchValue("");
-                setId(false);
-              }}
-              model={MODEL}
-              childRecord={childRecord.current}
-              saveData={saveData}
-              setReadOnly={setReadOnly}
-              deleteData={deleteData}
-              readOnly={readOnly}
-              emptyErrors={() => setErrors({})}
-            >
-
-              <fieldset className=' rounded '>
-
-                <div className='p-2'>
-                  <div className='flex'>
-                    <div className='mb-3 w-[48%]'>
-                      <TextInput name="Machine Name" type="text" value={name} setValue={setName} required={true} readOnly={readOnly} disabled={(childRecord.current > 0)} />
-
-                    </div>
-
-                    <div className='mb-3 ml-5 w-[20%]'>
-                      <TextInput name="Production Time" type="text" value={time} setValue={setTime} required={true} readOnly={readOnly} disabled={(childRecord.current > 0)} />
-                    </div>
-                    <div className='mb-3 ml-5 w-[20%]'>
-                      <TextInput name="Code" type="text" value={code} setValue={setCode} required={true} readOnly={readOnly} disabled={(childRecord.current > 0)} />
-                    </div>
-
-                  </div>
-                  <div className='mt-2'>
-                    <ToggleButton name="Status" options={statusDropdown} value={active} setActive={setActive} required={true} readOnly={readOnly} />
-
-                  </div>
-                </div>
-              </fieldset>
-            </MasterForm>
-          </Modal>}
-
-        </div>
       </div>
+
+      {form && (
+        <CompactMasterFormModal
+          title={modalTitle}
+          onClose={closeForm}
+          onSaveAndClose={() => saveData(true)}
+          onSaveAndNew={() => saveData(false)}
+          setReadOnly={setReadOnly}
+          deleteData={deleteData}
+          readOnly={readOnly}
+          childRecord={childRecord.current}
+        >
+          <div className="[&_label]:font-semibold [&_label]:text-gray-800">
+            <div className="grid grid-cols-1 sm:grid-cols-[1.85fr_1fr] gap-x-5">
+              <TextInput
+                name="Name"
+                type="text"
+                value={name}
+                setValue={setName}
+                required={true}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+              />
+              <TextInput
+                name="Code"
+                type="text"
+                value={code}
+                setValue={setCode}
+                required={true}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+              />
+            </div>
+            <div>
+              <label className="block text-xs mb-1.5">
+                Status<span className="text-red-500">*</span>
+              </label>
+              <ToggleButton
+                name="Status"
+                options={statusDropdown}
+                value={active}
+                setActive={setActive}
+                required={true}
+                readOnly={readOnly || childRecord.current > 0}
+              />
+            </div>
+          </div>
+        </CompactMasterFormModal>
+      )}
     </div>
-  )
+  );
 }
-
-
