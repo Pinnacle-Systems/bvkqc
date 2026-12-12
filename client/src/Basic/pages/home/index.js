@@ -86,7 +86,7 @@ const Home = () => {
               />
 
               <div className="p-2">
-                <ActiveTabList />
+                <ActiveTabList topMargin="mt-[47px]" />
               </div>
             </div>
           ) : (
@@ -104,7 +104,7 @@ const Home = () => {
               />
 
               <div className="p-2">
-                <ActiveTabList />
+                <ActiveTabList topMargin="mt-[47px]" />
               </div>
             </div>
           )}

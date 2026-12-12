@@ -155,7 +155,9 @@ const Sidebar = ({ isOpen, setIsOpen, isMainDropdownOpen, setIsMainDropdownOpen 
           {headers.map((ele, index) => (
             <div
               key={index}
-              onClick={() => {
+              onClick={(e) => {
+                // Keep the click from reaching Home's "click anywhere closes the sidebar" handler
+                e.stopPropagation();
                 setIsMainDropdownOpen(true);
                 setName(ele.heading);
               }}

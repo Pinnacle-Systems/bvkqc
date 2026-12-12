@@ -8,12 +8,17 @@ import {
   useDeleteDepartmentMutation,
 } from "../../../redux/services/DepartmentMasterService";
 import { toast } from "react-toastify";
-import { TextInput, CheckBox, ToggleButton, Modal } from "../../../Inputs";
-import Mastertable from "../MasterTable/Mastertable";
-import MastersForm from "../MastersForm/MastersForm";
+import { TextInput, ToggleButton } from "../../../Inputs";
+import CompactMasterTable from "../CompactMaster/CompactMasterTable";
+import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
 import { statusDropdown } from "../../../Utils/DropdownData";
 
-const MODEL = "Department Master";
+const TABLE_COLUMNS = [
+  { key: "sno", header: "S.No", width: 70, type: "sno" },
+  { key: "code", header: "Code", width: 140, type: "text", searchable: true },
+  { key: "name", header: "Department Name", width: 230, type: "text", searchable: true },
+  { key: "active", header: "Status", width: 97, type: "status" },
+];
 
 export default function Form() {
   const [readOnly, setReadOnly] = useState(false);
@@ -21,12 +26,9 @@ export default function Form() {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [active, setActive] = useState(true);
-  const [errors, setErrors] = useState({});
   const [form, setForm] = useState(false);
-  const [searchValue, setSearchValue] = useState("");
   const childRecord = useRef(0);
 
-  console.log(form, "form");
   const params = {
     companyId: secureLocalStorage.getItem(
       sessionStorage.getItem("sessionId") + "userCompanyId"
@@ -36,8 +38,7 @@ export default function Form() {
     data: allData,
     isLoading,
     isFetching,
-  } = useGetDepartmentQuery({ params, searchParams: searchValue });
-  console.log(allData, "allData");
+  } = useGetDepartmentQuery({ params, searchParams: "" });
   const {
     data: singleData,
     isFetching: isSingleFetching,
@@ -54,12 +55,12 @@ export default function Form() {
         setReadOnly(false);
         setName("");
         setCode("");
-        setActive(id ? data?.active : true);
+        setActive(true);
       } else {
         setReadOnly(true);
         setName(data?.name || "");
         setCode(data?.code || "");
-        setActive(id ? data?.active : true);
+        setActive(data?.active ?? true);
       }
     },
     [id]
@@ -84,39 +85,41 @@ export default function Form() {
     return false;
   };
 
+  // Returns true only when the server accepted the record.
   const handleSubmitCustom = async (callback, data, text) => {
     try {
-      let returnData = await callback(data).unwrap();
-      setId(returnData?.data.id);
-      toast.success(text + "Successfully");
+      const result = await callback(data).unwrap();
+      if (result?.statusCode === 1) {
+        toast.error(result?.message || "Operation failed");
+        return false;
+      }
+      toast.success(text + " Successfully");
+      return true;
     } catch (error) {
-      console.log("handle");
+      console.error("Save failed:", error);
+      toast.error("Operation failed");
+      return false;
     }
   };
 
-    const saveData = async (exitAfterSave = false) => {
-      if (!validateData(data)) {
-        toast.error("Please fill all required fields...!");
-        return;
-      }
-      if (!window.confirm("Are you sure save the details ...?")) return;
-  
-      try {
-        if (id) {
-          await handleSubmitCustom(updateData, data, "Updated");
-        } else {
-          await handleSubmitCustom(addData, data, "Added");
-        }
-        if (!exitAfterSave) {
-          onNew();  
-        } else {
-          setForm(false); 
-          setId("");
-        }
-      } catch (error) {
-        console.error("Save failed:", error);
-      }
-    };
+  const saveData = async (exitAfterSave = false) => {
+    if (!validateData(data)) {
+      toast.error("Please fill all required fields...!");
+      return;
+    }
+    if (!window.confirm("Are you sure save the details ...?")) return;
+
+    const success = id
+      ? await handleSubmitCustom(updateData, data, "Updated")
+      : await handleSubmitCustom(addData, data, "Added");
+    if (!success) return;
+
+    if (exitAfterSave) {
+      closeForm();
+    } else {
+      onNew();
+    }
+  };
 
   const deleteData = async () => {
     if (id) {
@@ -151,7 +154,14 @@ export default function Form() {
     setId("");
     setReadOnly(false);
     setForm(true);
-    setSearchValue("");
+    setName("");
+    setCode("");
+    setActive(true);
+  };
+
+  const closeForm = () => {
+    setForm(false);
+    setId("");
   };
 
   function onDataClick(id) {
@@ -159,137 +169,80 @@ export default function Form() {
     setForm(true);
   }
 
-  const tableHeaders = [
-    "S.NO",
-    "Code",
-    "Department Name",
-    "Status",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-  ];
-  const tableDataNames = [
-    "index+1",
-    "dataObj.code",
-    "dataObj.name",
-    "dataObj.active ? ACTIVE : INACTIVE",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-  ];
+  const modalTitle = !id
+    ? "Add New Department"
+    : readOnly
+    ? "View Department"
+    : "Edit Department";
+
   return (
-    <div onKeyDown={handleKeyDown}>
-      <div className="w-full flex bg-white justify-between mb-2 items-center px-1 my-2 py-1">
-        <h1 className="text-2xl font-bold text-gray-800">Department Master</h1>
-        <div className="flex items-center">
-          <button
-            onClick={() => {
-              setForm(true);
-              onNew();
-            }}
-            className="hover:bg-indigo-500  hover:text-white  text-xs
-            px-3 py-1 border border-indigo-600 text-indigo-600 rounded shadow-md"
-          >
-            +Add New Department
-          </button>
-        </div>
+    <div onKeyDown={handleKeyDown} className="px-0">
+      <div className="w-full flex justify-between mb-2 my-2 bg-white mx-1 p-2 items-center">
+        <h1 className="text-[17px] font-bold text-gray-800">Department Master</h1>
+        <button
+          onClick={onNew}
+          className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
+        >
+          + Add New Department
+        </button>
       </div>
-      <div className="w-full flex items-start">
-        <Mastertable
-          header={"Department list"}
-          searchValue={searchValue}
-          setSearchValue={setSearchValue}
+      <div className="w-full">
+        <CompactMasterTable
+          columns={TABLE_COLUMNS}
           onDataClick={onDataClick}
-          // setOpenTable={setOpenTable}
-          tableHeaders={tableHeaders}
-          tableDataNames={tableDataNames}
           data={allData?.data}
           loading={isLoading || isFetching}
           setReadOnly={setReadOnly}
           deleteData={deleteData}
         />
       </div>
-      {form === true && (
-        <Modal
-          isOpen={form}
-          form={form}
-          widthClass={"w-[40%]  h-[45%]"}
-          onClose={() => {
-            setForm(false);
-            setErrors({});
-          }}
+      {form && (
+        <CompactMasterFormModal
+          title={modalTitle}
+          onClose={closeForm}
+          onSaveAndClose={() => saveData(true)}
+          onSaveAndNew={() => saveData(false)}
+          setReadOnly={setReadOnly}
+          deleteData={deleteData}
+          readOnly={readOnly}
+          childRecord={childRecord.current}
         >
-          <MastersForm
-            onNew={onNew}
-            onClose={() => {
-              setForm(false);
-              setSearchValue("");
-              setId(false);
-            }}
-            model={MODEL}
-            childRecord={childRecord.current}
-            saveData={saveData}
-            setReadOnly={setReadOnly}
-            deleteData={deleteData}
-            readOnly={readOnly}
-            emptyErrors={() => setErrors({})}
-          >
-            <fieldset className=" rounded mt-2">
-              <div className="">
-                <div className="flex flex-wrap">
-                  <div className="mb-3 w-[48%]">
-                    <TextInput
-                      name="Department Name"
-                      type="text"
-                      value={name}
-                      setValue={setName}
-                      required={true}
-                      readOnly={readOnly}
-                      disabled={childRecord.current > 0}
-                    />
-                  </div>
-                  <div className="mb-3 w-[20%] ml-6">
-                    <TextInput
-                      name="Code"
-                      type="text"
-                      value={code}
-                      setValue={setCode}
-                      required={true}
-                      readOnly={readOnly}
-                      disabled={childRecord.current > 0}
-                    />
-                  </div>
-                </div>
-                <div className="mb-3">
-                  <ToggleButton
-                    name="Status"
-                    options={statusDropdown}
-                    value={active}
-                    setActive={setActive}
-                    required={true}
-                    readOnly={readOnly}
-                  />
-                </div>
-              </div>
-            </fieldset>
-          </MastersForm>
-        </Modal>
+          <div className="[&_label]:font-semibold [&_label]:text-gray-800">
+            <div className="grid grid-cols-1 sm:grid-cols-[1.85fr_1fr] gap-x-5">
+              <TextInput
+                name="Department Name"
+                type="text"
+                value={name}
+                setValue={setName}
+                required={true}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+              />
+              <TextInput
+                name="Code"
+                type="text"
+                value={code}
+                setValue={setCode}
+                required={true}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+              />
+            </div>
+            <div>
+              <label className="block text-xs mb-1.5">
+                Status<span className="text-red-500">*</span>
+              </label>
+              <ToggleButton
+                name="Status"
+                options={statusDropdown}
+                value={active}
+                setActive={setActive}
+                required={true}
+                readOnly={readOnly || childRecord.current > 0}
+              />
+            </div>
+          </div>
+        </CompactMasterFormModal>
       )}
     </div>
   );

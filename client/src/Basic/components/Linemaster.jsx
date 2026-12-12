@@ -10,13 +10,18 @@ import {
 import { useGetBranchQuery } from "../../redux/services/BranchMasterService";
 import { useGetEmployeeQuery } from "../../redux/services/EmployeeMasterService";
 import { toast } from "react-toastify";
-import Mastertable from "./MasterTable/Mastertable";
-import { TextInput, CheckBox, ToggleButton, Modal } from "../../Inputs";
-import MastersForm from "./MastersForm/MastersForm";
+import CompactMasterTable from "./CompactMaster/CompactMasterTable";
+import CompactMasterFormModal from "./CompactMaster/CompactMasterFormModal";
+import { TextInput, ToggleButton, DropdownInput } from "../../Inputs";
 import { statusDropdown } from "../../Utils/DropdownData";
-import { DropdownInput } from "../../Inputs";
 
-const MODEL = "Line Detail Master";
+const TABLE_COLUMNS = [
+  { key: "sno", header: "S.No", width: 70, type: "sno" },
+  { key: "lineNo", header: "Line No", width: 130, type: "text", searchable: true },
+  { key: "code", header: "Code", width: 120, type: "text", searchable: true },
+  { key: "lineName", header: "Line Name", width: 230, type: "text", searchable: true },
+  { key: "active", header: "Status", width: 97, type: "status" },
+];
 
 export default function LineMaster() {
   const [readOnly, setReadOnly] = useState(false);
@@ -24,11 +29,11 @@ export default function LineMaster() {
   const [branchId,setBranchId ] = useState("")
   const [lineNo, setLineNo] = useState("");
   const [lineName, setLineName] = useState("");
+  const [code, setCode] = useState("");
   const [active, setActive] = useState(true);
   const [empId, setEmpId] = useState("");
   const [errors, setErrors] = useState({});
   const [form, setForm] = useState(false);
-  const [searchValue, setSearchValue] = useState("");
   const childRecord = useRef(0);
 
   const companyId = secureLocalStorage.getItem(
@@ -44,7 +49,7 @@ export default function LineMaster() {
     isLoading,
     isFetching,
     error: lineError
-  } = useGetLineMasterQuery({ params, searchParams: searchValue });
+  } = useGetLineMasterQuery({ params, searchParams: "" });
 
   const {
     data: EmpData,
@@ -91,6 +96,7 @@ export default function LineMaster() {
     lineNo,
     branchId,
     lineName,
+    code: code.trim(),
     id,
     active,
     companyId: params.companyId,
@@ -104,6 +110,7 @@ export default function LineMaster() {
       setReadOnly(true);
       setLineNo(data?.lineNo || "");
       setLineName(data?.lineName || "");
+      setCode(data?.code || "");
       setActive(data?.active ?? false);
       setEmpId(data?.empId || "");
       setBranchId(data?.branchId || "")
@@ -114,6 +121,7 @@ export default function LineMaster() {
     setReadOnly(false);
     setLineNo("");
     setLineName("");
+    setCode("");
     setBranchId("")
     setActive(true);
     setEmpId("");
@@ -123,6 +131,7 @@ export default function LineMaster() {
     const newErrors = {};
     if (!lineNo) newErrors.lineNo = "Line No is required";
     if (!lineName) newErrors.lineName = "Line Name is required";
+    if (!code.trim()) newErrors.code = "Code is required";
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -130,6 +139,10 @@ export default function LineMaster() {
   const handleApiCall = async (callback, data, successMessage) => {
     try {
       const result = await callback(data).unwrap();
+      if (result?.statusCode === 1) {
+        toast.error(result?.message || "Operation failed");
+        return false;
+      }
       setId(result.data.id);
       toast.success(successMessage);
       return true;
@@ -140,7 +153,10 @@ export default function LineMaster() {
   };
 
   const saveData = async (exitAfterSave = false) => {
-    if (!validateData()) return;
+    if (!validateData()) {
+      toast.error("Please fill all required fields...!");
+      return;
+    }
     if (!window.confirm("Are you sure you want to save?")) return;
 
     const success = id
@@ -152,6 +168,7 @@ export default function LineMaster() {
         setForm(false);
         setId("");
       } else {
+        setId("");
         resetForm();
       }
     }
@@ -182,70 +199,57 @@ export default function LineMaster() {
     }
   };
 
-  const tableHeaders = ["S.NO", "Line No", "Line Name", "Status"];
-  const tableDataNames = [
-    "index+1",
-    "dataObj.lineNo",
-    "dataObj.lineName",
-    "dataObj.active ? 'ACTIVE' : 'INACTIVE'",
-  ];
+  const closeForm = () => {
+    setForm(false);
+    setErrors({});
+    setId("");
+  };
+
+  const modalTitle = !id ? "Add New Line" : readOnly ? "View Line" : "Edit Line";
 
   return (
-    <div onKeyDown={handleKeyDown} className="p-4">
-      <div className="w-full bg-white px-2 py-1 flex justify-between mb-4 items-center">
-        <h1 className="text-2xl font-bold text-gray-800">Line Master</h1>
+    <div onKeyDown={handleKeyDown} className="px-0">
+      <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
+        <h1 className="text-[17px] font-bold text-gray-800">Line Master</h1>
         <button
           onClick={() => {
+            setId("");
             resetForm();
             setForm(true);
           }}
-          className="hover:bg-indigo-600 text-[12px] px-4 py-1 border border-indigo-600 text-indigo-600 hover:text-white rounded-md shadow"
+          className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
         >
           + Add New Line
         </button>
       </div>
 
-      <Mastertable
-        header={'Line Detail List'}
-        searchValue={searchValue}
-        setSearchValue={setSearchValue}
-        onDataClick={(id) => {
-          setId(id);
-          setForm(true);
-        }}
-        tableHeaders={tableHeaders}
-        tableDataNames={tableDataNames}
-        data={allData?.data}
-        loading={isLoading || isFetching}
-        setReadOnly={setReadOnly}
-        deleteData={deleteData}
-      />
+      <div className="w-full">
+        <CompactMasterTable
+          columns={TABLE_COLUMNS}
+          onDataClick={(id) => {
+            setId(id);
+            setForm(true);
+          }}
+          data={allData?.data}
+          loading={isLoading || isFetching}
+          setReadOnly={setReadOnly}
+          deleteData={deleteData}
+        />
+      </div>
 
       {form && (
-        <Modal
-          isOpen={form}
-          widthClass={"w-[40%] h-[50%]"}
-          onClose={() => {
-            setForm(false);
-            setErrors({});
-            setId("");
-          }}
+        <CompactMasterFormModal
+          title={modalTitle}
+          onClose={closeForm}
+          onSaveAndClose={() => saveData(true)}
+          onSaveAndNew={() => saveData(false)}
+          setReadOnly={setReadOnly}
+          deleteData={() => deleteData(id)}
+          readOnly={readOnly}
+          childRecord={0}
         >
-          <MastersForm
-            onNew={resetForm}
-            onClose={() => {
-              setForm(false);
-              setId("");
-            }}
-            model={MODEL}
-            saveData={() => saveData(true)}
-            saveAndNew={() => saveData(false)}
-            setReadOnly={setReadOnly}
-            deleteData={() => deleteData(id)}
-            readOnly={readOnly}
-            emptyErrors={() => setErrors({})}
-          >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="[&_label]:font-semibold [&_label]:text-gray-800">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5">
               <TextInput
                 name="Line No"
                 value={lineNo}
@@ -255,7 +259,15 @@ export default function LineMaster() {
                 disabled={childRecord.current > 0}
                 error={errors.lineNo}
               />
-
+              <TextInput
+                name="Code"
+                value={code}
+                setValue={setCode}
+                placeholder="Enter Code"
+                required
+                readOnly={readOnly}
+                error={errors.code}
+              />
               <TextInput
                 name="Line Name"
                 value={lineName}
@@ -264,7 +276,6 @@ export default function LineMaster() {
                 readOnly={readOnly}
                 error={errors.lineName}
               />
-
               <DropdownInput
                 name="Line Incharge"
                 options={employeeOptions}
@@ -275,7 +286,7 @@ export default function LineMaster() {
                 disabled={childRecord.current > 0}
                 loading={empLoading}
               />
-                 <DropdownInput
+              <DropdownInput
                 name="Branch"
                 options={branchOptions}
                 value={branchId}
@@ -285,18 +296,22 @@ export default function LineMaster() {
                 disabled={childRecord.current > 0}
                 loading={empLoading}
               />
-
-              <ToggleButton
-                name="Status"
-                options={statusDropdown}
-                value={active}
-                setActive={setActive}
-                required
-                readOnly={readOnly}
-              />
+              <div>
+                <label className="block text-xs mb-1.5">
+                  Status<span className="text-red-500">*</span>
+                </label>
+                <ToggleButton
+                  name="Status"
+                  options={statusDropdown}
+                  value={active}
+                  setActive={setActive}
+                  required
+                  readOnly={readOnly}
+                />
+              </div>
             </div>
-          </MastersForm>
-        </Modal>
+          </div>
+        </CompactMasterFormModal>
       )}
     </div>
   );

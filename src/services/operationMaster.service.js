@@ -3,9 +3,16 @@ import { NoRecordFound } from "../configs/Responses.js";
 
 const prisma = new PrismaClient();
 
+// Same response shape as the other masters: { statusCode: 0, data } / { statusCode: 1, message }
+const fail = (message) => ({ statusCode: 1, message });
+
 async function get(req) {
   try {
-    const data = await prisma.operation.findMany();
+    const { active } = req.query;
+    const data = await prisma.operation.findMany({
+      where: { active: active ? active === "true" : undefined },
+      orderBy: { id: "asc" },
+    });
     return { statusCode: 0, data };
   } catch (error) {
     console.error("Error fetching operations:", error);
@@ -14,43 +21,46 @@ async function get(req) {
 }
 
 async function getOne(id) {
-  const childRecord = await prisma.state.count({
-    where: { countryId: parseInt(id) },
+  const data = await prisma.operation.findUnique({
+    where: { id: parseInt(id) },
   });
-  const data = await prisma.country.findUnique({
-    where: {
-      id: parseInt(id),
-    },
-  });
-  if (!data) return NoRecordFound("Country");
-  return { statusCode: 0, data: { ...data, ...{ childRecord } } };
+  if (!data) return NoRecordFound("Operation");
+  return { statusCode: 0, data };
 }
 
 async function getSearch(req) {
   const { searchKey } = req.params;
-  const { companyId, active } = req.query;
-  const data = await prisma.country.findMany({
+  const { active } = req.query;
+  const data = await prisma.operation.findMany({
     where: {
-      companyId: companyId ? parseInt(companyId) : undefined,
-      active: active ? Boolean(active) : undefined,
+      active: active ? active === "true" : undefined,
       OR: [
-        {
-          name: {
-            contains: searchKey,
-          },
-        },
-        {
-          code: {
-            contains: searchKey,
-          },
-        },
+        { name: { contains: searchKey } },
+        { code: { contains: searchKey } },
       ],
     },
+    orderBy: { id: "asc" },
   });
-  return { statusCode: 0, data: data };
+  return { statusCode: 0, data };
 }
 
 async function create(body) {
+  // Single record from the Operation Master form: { name, code, active }
+  if (!Array.isArray(body?.operations)) {
+    const name = String(body?.name ?? "").trim();
+    const code = String(body?.code ?? "").trim();
+    if (!name || !code) return fail("Name and Code are required");
+    const data = await prisma.operation.create({
+      data: {
+        name,
+        code,
+        active: body.active === undefined ? true : Boolean(body.active),
+      },
+    });
+    return { statusCode: 0, data };
+  }
+
+  // Bulk import from Excel (existing behaviour)
   try {
     console.log(body, "body");
 
@@ -76,62 +86,53 @@ async function create(body) {
   }
 }
 
-async function update(req) {
-  console.log(req, "body");
-  try {
-    const dataFound = await prisma.operation.findUnique({
-      where: {
-        id: parseInt(id),
-      },
-    });
+async function update(id, body) {
+  const dataFound = await prisma.operation.findUnique({
+    where: { id: parseInt(id) },
+  });
+  if (!dataFound) return NoRecordFound("Operation");
 
-    if (!dataFound) {
-      return { statusCode: 1, message: "Operation not found" };
-    }
+  const name = String(body?.name ?? "").trim();
+  const code = String(body?.code ?? "").trim();
+  if (!name || !code) return fail("Name and Code are required");
 
-    // Prepare data to update from body
-    const updateData = {};
-    if (body.name !== undefined) updateData.name = body.name;
-    if (body.reference !== undefined) updateData.reference = body.reference;
-    if (body.active !== undefined) updateData.active = body.active;
-
-    const data = await prisma.operation.update({
-      where: {
-        id: parseInt(id),
-      },
-      data: updateData,
-    });
-
-    return { statusCode: 0, data };
-  } catch (error) {
-    console.error(error);
-    return { statusCode: 1, message: "Error updating operation" };
-  }
+  const data = await prisma.operation.update({
+    where: { id: parseInt(id) },
+    data: {
+      name,
+      code,
+      active:
+        body.active === undefined ? dataFound.active : Boolean(body.active),
+    },
+  });
+  return { statusCode: 0, data };
 }
 
-
-async function remove(operationId) {
+// Deletes one operation. With byReference=true it deletes every operation that
+// shares the record's reference (used by the Excel import report).
+async function remove(operationId, byReference = false) {
   try {
-    // Step 1: Find the operation to get its reference
     const operation = await prisma.operation.findUnique({
       where: { id: parseInt(operationId) },
     });
+    if (!operation) return NoRecordFound("Operation");
 
-    if (!operation) {
-      return { statusCode: 1, message: "Operation not found" };
+    if (byReference && operation.reference) {
+      const deleted = await prisma.operation.deleteMany({
+        where: { reference: operation.reference },
+      });
+      return { statusCode: 0, deleted };
     }
 
-    // Step 2: Delete all operations with the same reference
-    const deleted = await prisma.operation.deleteMany({
-      where: { reference: operation.reference },
+    const data = await prisma.operation.delete({
+      where: { id: operation.id },
     });
-
-    return { statusCode: 0, deleted };
+    return { statusCode: 0, data };
   } catch (error) {
     console.error(error);
+    if (error.code === "P2003") return fail("Child record Exists");
     return { statusCode: 2, message: "Error deleting operations", error };
   }
 }
-
 
 export { get, getOne, getSearch, create, update, remove };

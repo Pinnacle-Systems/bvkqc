@@ -68,7 +68,7 @@ async function update(req, res, next) {
 
 async function remove(req, res, next) {
     try {
-        res.json(await _remove(req.params.id));
+        res.json(await _remove(req.params.id, req.query.byReference === "true"));
         console.log(res.statusCode);
     } catch (error) {
 

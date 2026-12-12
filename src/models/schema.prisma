@@ -792,6 +792,7 @@ model LineMaster {
   updatedAt              DateTime                 @updatedAt
   lineNo                 String?
   lineName               String?
+  code                   String?
   sewingMachineQty       String?
   helperQty              String?
   OperationQty           String?
@@ -955,6 +956,7 @@ model InchargeLineListMaster {
 model Defect {
   id                 Int                  @id @default(autoincrement())
   name               String
+  code               String?
   active             Boolean              @default(true)
   DefectCorrection   DefectCorrection[]
   SSampleMeasurement SSampleMeasurement[]
@@ -972,6 +974,7 @@ model DefectCorrection {
 model Operation {
   id                 Int                  @id @default(autoincrement())
   name               String
+  code               String?
   reference          String?
   active             Boolean              @default(true)
   SSampleMeasurement SSampleMeasurement[]
@@ -1055,4 +1058,16 @@ model SSampleValue {
   createdAt   DateTime    @default(now())
 
   @@index([sampleMeasurementId])
+}
+
+model MachineMaster {
+  id        Int      @id @default(autoincrement())
+  name      String
+  code      String
+  active    Boolean  @default(true)
+  companyId Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, code])
 }

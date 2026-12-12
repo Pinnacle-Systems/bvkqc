@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from "react";
+import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import secureLocalStorage from "react-secure-storage";
 import {
   useGetStateQuery,
@@ -12,10 +12,17 @@ import { toast } from "react-toastify";
 import { TextInput, DropdownInput, ToggleButton, Modal } from "../../../Inputs";
 import { dropDownListObject } from '../../../Utils/contructObject';
 import { useDispatch } from "react-redux";
-import Mastertable from "../MasterTable/Mastertable";
-import MastersForm from '../MastersForm/MastersForm';
+import CompactMasterTable from "../CompactMaster/CompactMasterTable";
+import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
 
-const MODEL = "State Master";
+const TABLE_COLUMNS = [
+  { key: "sno", header: "S.No", width: 70, type: "sno" },
+  { key: "code", header: "Code", width: 110, type: "text", searchable: true },
+  { key: "name", header: "State Name", width: 200, type: "text", searchable: true },
+  { key: "gstNo", header: "GST No", width: 150, type: "text", searchable: true },
+  { key: "countryName", header: "Country", width: 160, type: "text", searchable: true },
+  { key: "active", header: "Status", width: 97, type: "status" },
+];
 const PARTIAL_SAVE_KEY = "partialStateSaves";
 
 export default function Form() {
@@ -30,8 +37,6 @@ export default function Form() {
   const [active, setActive] = useState(true);
   const [country, setCountry] = useState("");
   const [gstNo, setGstNo] = useState("");
-  const [errors, setErrors] = useState({});
-  const [searchValue, setSearchValue] = useState("");
 
   const childRecord = useRef(0);
   const dispatch = useDispatch();
@@ -56,7 +61,7 @@ export default function Form() {
 
   // API Queries
   const { data: countriesList, isLoading: isCountryLoading } = useGetCountriesQuery({ params });
-  const { data: allData, isLoading, isFetching } = useGetStateQuery({ params, searchParams: searchValue });
+  const { data: allData, isLoading, isFetching } = useGetStateQuery({ params, searchParams: "" });
   const { data: singleData, isFetching: isSingleFetching } = useGetStateByIdQuery(id, { skip: !id });
 
   // API Mutations
@@ -64,7 +69,18 @@ export default function Form() {
   const [updateData] = useUpdateStateMutation();
   const [removeData] = useDeleteStateMutation();
 
-  // Partial Save Functions
+  // Rows for the compact table: flatten the nested country name so it can be shown/filtered.
+  const tableRows = useMemo(
+    () =>
+      allData?.data?.map((row) => ({
+        ...row,
+        countryName: row.country?.name || "",
+      })),
+    [allData]
+  );
+
+  // Partial Save Functions (the partial-save button is not exposed in the compact form UI)
+  // eslint-disable-next-line no-unused-vars
   const handlePartialSave = () => {
     const partialData = {
       name,
@@ -155,11 +171,15 @@ export default function Form() {
     return false;
   };
 
+  // Returns true only when the server accepted the record.
   const handleSubmitCustom = async (callback, data, text) => {
     try {
-      const returnData = await callback(data).unwrap();
-      onNew();
-      
+      const result = await callback(data).unwrap();
+      if (result?.statusCode === 1) {
+        toast.error(result?.message || "Operation failed");
+        return false;
+      }
+
       if (partialId) {
         deletePartialSave(partialId);
         setPartialId(null);
@@ -170,9 +190,11 @@ export default function Form() {
         type: `countryMaster/invalidateTags`,
         payload: ['Countries'],
       });
+      return true;
     } catch (error) {
       console.error("Error:", error);
       toast.error(error.data?.message || "An error occurred");
+      return false;
     }
   };
 
@@ -183,19 +205,15 @@ export default function Form() {
     }
     if (!window.confirm("Are you sure you want to save the details?")) return;
 
-    try {
-      if (id) {
-        await handleSubmitCustom(updateData, data, "Updated");
-      } else {
-        await handleSubmitCustom(addData, data, "Added");
-      }
-      
-      if (exitAfterSave) {
-        setForm(false);
-        setId("");
-      }
-    } catch (error) {
-      console.error("Save failed:", error);
+    const success = id
+      ? await handleSubmitCustom(updateData, data, "Updated")
+      : await handleSubmitCustom(addData, data, "Added");
+    if (!success) return;
+
+    if (exitAfterSave) {
+      closeForm();
+    } else {
+      onNew();
     }
   };
 
@@ -240,7 +258,12 @@ export default function Form() {
     setCountry("");
     setGstNo("");
     setForm(true);
-    setSearchValue("");
+  };
+
+  const closeForm = () => {
+    setForm(false);
+    setId("");
+    setPartialId(null);
   };
 
   const onDataClick = (id) => {
@@ -338,29 +361,28 @@ export default function Form() {
     </Modal>
   );
 
-  const tableHeaders = [
-    "S.NO", "Code", "Name", "Country", "Status", " ", " ", " ", " ", " ", " ", " ", " ", " "
-  ];
-
-  const tableDataNames = [
-    "index+1", "dataObj.code", "dataObj.name", "dataObj.country.name", 
-    "dataObj.active ? ACTIVE : INACTIVE", " ", " ", " ", " ", " ", " ", " ", " ", " "
-  ];
+  const modalTitle = !id
+    ? "Add New State"
+    : readOnly
+    ? "View State"
+    : "Edit State";
 
   return (
-    <div onKeyDown={handleKeyDown} className="px-5">
-      <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
-        <h1 className="text-2xl font-bold text-gray-800">State Master</h1>
+    <div onKeyDown={handleKeyDown} className="px-0">
+      <div className="w-full flex justify-between mb-2 my-2 bg-white mx-1 p-2 items-center">
+        <h1 className="text-[17px] font-bold text-gray-800">State Master</h1>
         <div className="flex items-center">
-          <button
-            onClick={() => setPartialReportOpen(true)}
-            className="mr-3 hover:bg-yellow-500 hover:text-white text-xs px-3 py-1 border border-yellow-500 text-yellow-600 rounded shadow-md"
-          >
-            Partial Saves ({partialSaves.length})
-          </button>
+          {partialSaves.length > 0 && (
+            <button
+              onClick={() => setPartialReportOpen(true)}
+              className="mr-3 hover:bg-yellow-500 hover:text-white text-xs px-3 py-1 border border-yellow-500 text-yellow-600 rounded shadow-md"
+            >
+              Partial Saves ({partialSaves.length})
+            </button>
+          )}
           <button
             onClick={onNew}
-            className="hover:bg-indigo-500 bg-white hover:text-white text-xs px-3 py-1 border border-indigo-600 text-indigo-600 rounded shadow-md"
+            className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
           >
             + Add New State
           </button>
@@ -368,111 +390,88 @@ export default function Form() {
       </div>
 
       <div className="w-full flex items-start">
-        <Mastertable
-          header={"State List"}
-          searchValue={searchValue}
-          setSearchValue={setSearchValue}
-          onDataClick={onDataClick}
-          tableHeaders={tableHeaders}
-          tableDataNames={tableDataNames}
-          data={allData?.data}
-          loading={isLoading || isFetching}
-          setReadOnly={setReadOnly}
-          deleteData={deleteData}
-        />
-
-        <div>
-          {form && (
-            <Modal
-              isOpen={form}
-              form={form}
-              widthClass={"w-[40%] h-[60%]"}
-              onClose={() => {
-                setForm(false);
-                setErrors({});
-                setPartialId(null);
-                setId(""); // Clear ID when closing form
-              }}
-            >
-              <MastersForm
-                onNew={onNew}
-                onClose={() => {
-                  setForm(false);
-                  setSearchValue("");
-                  setId("");
-                }}
-                model={MODEL}
-                childRecord={childRecord.current}
-                saveData={saveData}
-                setReadOnly={setReadOnly}
-                deleteData={deleteData}
-                readOnly={readOnly}
-                emptyErrors={() => setErrors({})}
-                handlePartialSave={handlePartialSave}
-              >
-                <fieldset className="rounded border border-gray-300 p-4 mt-4 shadow-sm bg-white">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <TextInput
-                      name="State Name"
-                      type="text"
-                      value={name}
-                      setValue={setName}
-                      required={true}
-                      readOnly={readOnly}
-                      disabled={childRecord.current > 0}
-                    />
-
-                    <TextInput
-                      name="Code"
-                      type="text"
-                      value={code}
-                      setValue={setCode}
-                      required={true}
-                      readOnly={readOnly}
-                      disabled={childRecord.current > 0}
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                    <TextInput
-                      name="GST No"
-                      type="text"
-                      value={gstNo}
-                      setValue={setGstNo}
-                      readOnly={readOnly}
-                      disabled={childRecord.current > 0}
-                    />
-
-                    <DropdownInput
-                      name="Country"
-                      options={dropDownListObject(
-                        id ? countriesList?.data : countriesList?.data?.filter(item => item.active), 
-                        "name", 
-                        "id"
-                      )}
-                      value={country}
-                      setValue={setCountry}
-                      required={true}
-                      readOnly={readOnly}
-                      disabled={childRecord.current > 0}
-                      loading={isCountryLoading}
-                    />
-                  </div>
-
-                  <div className="mt-4">
-                    <ToggleButton
-                      name="Status"
-                      value={active}
-                      setActive={setActive}
-                      required={true}
-                      readOnly={readOnly}
-                    />
-                  </div>
-                </fieldset>
-              </MastersForm>
-            </Modal>
-          )}
+        <div className="w-full">
+          <CompactMasterTable
+            columns={TABLE_COLUMNS}
+            onDataClick={onDataClick}
+            data={tableRows}
+            loading={isLoading || isFetching}
+            setReadOnly={setReadOnly}
+            deleteData={deleteData}
+          />
         </div>
+
+        {form && (
+          <CompactMasterFormModal
+            title={modalTitle}
+            onClose={closeForm}
+            onSaveAndClose={() => saveData(true)}
+            onSaveAndNew={() => saveData(false)}
+            setReadOnly={setReadOnly}
+            deleteData={deleteData}
+            readOnly={readOnly}
+            childRecord={childRecord.current}
+          >
+            <div className="[&_label]:font-semibold [&_label]:text-gray-800">
+              <div className="grid grid-cols-1 sm:grid-cols-[1.85fr_1fr] gap-x-5">
+                <TextInput
+                  name="State Name"
+                  type="text"
+                  value={name}
+                  setValue={setName}
+                  required={true}
+                  readOnly={readOnly}
+                  disabled={childRecord.current > 0}
+                />
+                <TextInput
+                  name="Code"
+                  type="text"
+                  value={code}
+                  setValue={setCode}
+                  required={true}
+                  readOnly={readOnly}
+                  disabled={childRecord.current > 0}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-[1.85fr_1fr] gap-x-5">
+                <TextInput
+                  name="GST No"
+                  type="text"
+                  value={gstNo}
+                  setValue={setGstNo}
+                  readOnly={readOnly}
+                  disabled={childRecord.current > 0}
+                />
+                <DropdownInput
+                  name="Country"
+                  options={dropDownListObject(
+                    id ? countriesList?.data : countriesList?.data?.filter(item => item.active),
+                    "name",
+                    "id"
+                  )}
+                  value={country}
+                  setValue={setCountry}
+                  required={true}
+                  readOnly={readOnly}
+                  disabled={childRecord.current > 0}
+                  loading={isCountryLoading}
+                />
+              </div>
+              <div>
+                <label className="block text-xs mb-1.5">
+                  Status<span className="text-red-500">*</span>
+                </label>
+                <ToggleButton
+                  name="Status"
+                  value={active}
+                  setActive={setActive}
+                  required={true}
+                  readOnly={readOnly || childRecord.current > 0}
+                />
+              </div>
+            </div>
+          </CompactMasterFormModal>
+        )}
       </div>
 
       <PartialReport />

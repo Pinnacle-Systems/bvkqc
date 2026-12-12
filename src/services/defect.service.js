@@ -51,13 +51,19 @@ async function getSearch(req) {
     return { statusCode: 0, data: data };
 }
 
+// Same response shape as the other masters: { statusCode: 1, message } on a validation failure.
+const fail = (message) => ({ statusCode: 1, message });
+
 async function create(body) {
     console.log(body,"body")
-    const { name, active } = await body
+    const { name, code, active } = await body
+    const cleanName = String(name ?? "").trim();
+    const cleanCode = String(code ?? "").trim();
+    if (!cleanName || !cleanCode) return fail("Name and Code are required");
     const data = await prisma.defect.create(
         {
             data: {
-                name,   active
+                name: cleanName, code: cleanCode, active
             }
         }
     )
@@ -65,7 +71,10 @@ async function create(body) {
 }
 
 async function update(id, body) {
-    const { name,  active } = await body
+    const { name, code, active } = await body
+    const cleanName = String(name ?? "").trim();
+    const cleanCode = String(code ?? "").trim();
+    if (!cleanName || !cleanCode) return fail("Name and Code are required");
     const dataFound = await prisma.defect.findUnique({
         where: {
             id: parseInt(id)
@@ -78,7 +87,7 @@ async function update(id, body) {
         },
         data:
         {
-            name,  active
+            name: cleanName, code: cleanCode, active
         },
     })
     return { statusCode: 0, data };

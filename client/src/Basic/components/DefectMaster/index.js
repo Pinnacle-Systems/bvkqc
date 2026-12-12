@@ -10,10 +10,16 @@ import {
 } from "../../../redux/services/DefectMasterService";
 import { TextInput, Modal, ToggleButton } from "../../../Inputs";
 import { statusDropdown } from "../../../Utils/DropdownData";
-import Mastertable from "../MasterTable/Mastertable";
-import MastersForm from "../MastersForm/MastersForm";
+import CompactMasterTable from "../CompactMaster/CompactMasterTable";
+import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
 
-const MODEL = "Defect Master";
+const TABLE_COLUMNS = [
+  { key: "sno", header: "S.No", width: 70, type: "sno" },
+  { key: "name", header: "Defect Name", width: 230, type: "text", searchable: true },
+  { key: "code", header: "Code", width: 140, type: "text", searchable: true },
+  { key: "active", header: "Status", width: 97, type: "status" },
+];
+
 const PARTIAL_SAVE_KEY = "partialDefectSaves";
 
 export default function Form() {
@@ -24,9 +30,9 @@ export default function Form() {
   const [readOnly, setReadOnly] = useState(false);
   const [id, setId] = useState("");
   const [name, setName] = useState("");
+  const [code, setCode] = useState("");
   const [active, setActive] = useState(true);
   const [errors, setErrors] = useState({});
-  const [searchValue, setSearchValue] = useState("");
   const childRecord = useRef(0);
 
   useEffect(() => {
@@ -50,7 +56,7 @@ export default function Form() {
     data: allData,
     isLoading,
     isFetching,
-  } = useGetDefectQuery({ params, searchParams: searchValue });
+  } = useGetDefectQuery({ params, searchParams: "" });
 
   const {
     data: singleData,
@@ -62,9 +68,12 @@ export default function Form() {
   const [updateData] = useUpdateDefectMutation();
   const [removeData] = useDeleteDefectMutation();
 
+  // Partial-save button is not exposed in the form UI (it was already commented out before).
+  // eslint-disable-next-line no-unused-vars
   const handlePartialSave = () => {
     const partialData = {
       name,
+      code,
       active,
       timestamp: new Date().toISOString(),
     };
@@ -86,6 +95,7 @@ export default function Form() {
 
   const loadPartialSave = (partial) => {
     setName(partial.name);
+    setCode(partial.code || "");
     setActive(partial.active);
     setPartialId(partial.id);
     setForm(true);
@@ -104,12 +114,14 @@ export default function Form() {
       if (!id) {
         setReadOnly(false);
         setName("");
+        setCode("");
         setActive(true);
         childRecord.current = 0;
       } else {
         setReadOnly(true);
         setName(data?.name || "");
-        setActive(data?.active || true);
+        setCode(data?.code || "");
+        setActive(data?.active ?? true);
         childRecord.current = data?.childRecord ? data?.childRecord : 0;
       }
     },
@@ -121,22 +133,24 @@ export default function Form() {
   }, [isSingleFetching, isSingleLoading, id, syncFormWithDb, singleData]);
 
   const data = {
-    name,
+    name: name.trim(),
+    code: code.trim(),
     active,
     companyId: params.companyId,
     id,
   };
 
   const validateData = (data) => {
-    if (data.name ) {
-      return true;
-    }
-    return false;
+    return Boolean(data.name && data.code);
   };
 
   const handleSubmitCustom = async (callback, data, text) => {
     try {
-      await callback(data).unwrap();
+      const result = await callback(data).unwrap();
+      if (result?.statusCode === 1) {
+        toast.error(result?.message || "Operation failed");
+        return false;
+      }
       onNew();
 
       if (partialId) {
@@ -145,9 +159,11 @@ export default function Form() {
       }
 
       toast.success(`${text} Successfully`);
+      return true;
     } catch (error) {
       console.error("Error:", error);
       toast.error("Operation failed");
+      return false;
     }
   };
 
@@ -159,11 +175,11 @@ export default function Form() {
     if (!window.confirm("Are you sure save the details ...?")) return;
 
     try {
-      if (id) {
-        await handleSubmitCustom(updateData, data, "Updated");
-      } else {
-        await handleSubmitCustom(addData, data, "Added");
-      }
+      const success = id
+        ? await handleSubmitCustom(updateData, data, "Updated")
+        : await handleSubmitCustom(addData, data, "Added");
+      // Keep the form open (with the user's input) when the save was rejected.
+      if (!success) return;
       if (!exitAfterSave) {
         onNew();
       } else {
@@ -215,8 +231,8 @@ export default function Form() {
     setPartialId(null);
     setReadOnly(false);
     setForm(true);
-    setSearchValue("");
     setName("");
+    setCode("");
     setActive(true);
     setErrors({});
   };
@@ -299,137 +315,104 @@ export default function Form() {
     </Modal>
   );
 
-  const tableHeaders = [
-    "S.NO",
-    "Defect Name",
-    "Status",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-  ];
+  const closeForm = () => {
+    setForm(false);
+    setErrors({});
+    setId("");
+    setPartialId(null);
+  };
 
-  const tableDataNames = [
-    "index+1",
-    "dataObj.name",
-    "dataObj.active ? 'ACTIVE' : 'INACTIVE'",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-    " ",
-  ];
+  const modalTitle = !id
+    ? "Add New Defect"
+    : readOnly
+    ? "View Defect"
+    : "Edit Defect";
 
   return (
-    <div onKeyDown={handleKeyDown} className="px-5">
+    <div onKeyDown={handleKeyDown} className="px-0">
       <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
-        <h1 className="text-2xl font-bold text-gray-800">Defect Master</h1>
+        <h1 className="text-[17px] font-bold text-gray-800">Defect Master</h1>
         <div className="flex items-center">
-          <button
-            onClick={() => setPartialReportOpen(true)}
-            className="mr-3 hover:bg-yellow-500 hover:text-white text-xs px-3 py-1 border border-yellow-500 text-yellow-600 rounded shadow-md"
-          >
-            Partial Saves ({partialSaves.length})
-          </button>
+          {partialSaves.length > 0 && (
+            <button
+              onClick={() => setPartialReportOpen(true)}
+              className="mr-3 hover:bg-yellow-500 hover:text-white text-xs px-3 py-1 border border-yellow-500 text-yellow-600 rounded shadow-md"
+            >
+              Partial Saves ({partialSaves.length})
+            </button>
+          )}
           <button
             onClick={() => {
               setForm(true);
               onNew();
             }}
-            className="hover:bg-indigo-500 bg-white hover:text-white text-xs px-3 py-1 border border-indigo-600 text-indigo-600 rounded shadow-md"
+            className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
           >
             + Add New Defect
           </button>
         </div>
       </div>
-      <div className="w-full flex items-start">
-        <Mastertable
-          header={"Defect List"}
-          searchValue={searchValue}
-          setSearchValue={setSearchValue}
+      <div className="w-full">
+        <CompactMasterTable
+          columns={TABLE_COLUMNS}
           onDataClick={onDataClick}
-          tableHeaders={tableHeaders}
-          tableDataNames={tableDataNames}
           data={allData?.data}
           loading={isLoading || isFetching}
           setReadOnly={setReadOnly}
           deleteData={deleteData}
         />
-
-        {form && (
-          <Modal
-            isOpen={form}
-            widthClass={"w-[40%] h-[50%]"}
-            onClose={() => {
-              setForm(false);
-              setErrors({});
-              setPartialId(null);
-            }}
-          >
-            <MastersForm
-              onNew={onNew}
-              onClose={() => {
-                setForm(false);
-                setSearchValue("");
-                setId("");
-                setPartialId(null);
-              }}
-              model={MODEL}
-              childRecord={childRecord.current}
-              saveData={saveData}
-              setForm={setForm}
-              setReadOnly={setReadOnly}
-              deleteData={deleteData}
-              readOnly={readOnly}
-              emptyErrors={() => setErrors({})}
-              partialSave={handlePartialSave}
-              partialId={partialId}
-            >
-              <fieldset className="rounded border border-gray-300 p-4 mt-4 shadow-sm bg-white">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <TextInput
-                    name="Defect Name"
-                    type="text"
-                    value={name}
-                    setValue={setName}
-                    required={true}
-                    readOnly={readOnly}
-                    disabled={childRecord.current > 0}
-                    error={errors.name}
-                  />
-                  <div className="mt-4">
-                  <ToggleButton
-                    name="Status"
-                    options={statusDropdown}
-                    value={active}
-                    setActive={setActive}
-                    required={true}
-                    readOnly={readOnly || childRecord.current > 0}
-                  />
-                </div>
-
-               
-                </div>
-
-                
-              </fieldset>
-            </MastersForm>
-          </Modal>
-        )}
       </div>
+
+      {form && (
+        <CompactMasterFormModal
+          title={modalTitle}
+          onClose={closeForm}
+          onSaveAndClose={() => saveData(true)}
+          onSaveAndNew={() => saveData(false)}
+          setReadOnly={setReadOnly}
+          deleteData={deleteData}
+          readOnly={readOnly}
+          childRecord={childRecord.current}
+        >
+          <div className="[&_label]:font-semibold [&_label]:text-gray-800">
+            <div className="grid grid-cols-1 sm:grid-cols-[1.85fr_1fr] gap-x-5">
+              <TextInput
+                name="Defect Name"
+                type="text"
+                value={name}
+                setValue={setName}
+                required={true}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+                error={errors.name}
+              />
+              <TextInput
+                name="Code"
+                type="text"
+                value={code}
+                setValue={setCode}
+                required={true}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+                error={errors.code}
+              />
+            </div>
+            <div>
+              <label className="block text-xs mb-1.5">
+                Status<span className="text-red-500">*</span>
+              </label>
+              <ToggleButton
+                name="Status"
+                options={statusDropdown}
+                value={active}
+                setActive={setActive}
+                required={true}
+                readOnly={readOnly || childRecord.current > 0}
+              />
+            </div>
+          </div>
+        </CompactMasterFormModal>
+      )}
       <PartialReport />
     </div>
   );
