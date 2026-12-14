@@ -27,7 +27,7 @@ import {
   controlPanel,
   TagType,LineMaster,sizeTable, allocation,aql,
   InchargeLineListMaster,
-  defect,operationMaster,saql,machine
+  defect,operationMaster,saql,machine,menu
 
 } from './src/routes/index.js';
 
@@ -110,6 +110,7 @@ app.use("/saql",saql)
 app.use("/InchargeLineList", InchargeLineListMaster)  
 app.use('/defects',defect)
 app.use("/machine", machine)
+app.use("/menu", menu)
 app.use('/operation',operationMaster)
 app.get("/retreiveFile/:fileName", (req, res) => {
   const { fileName } = req.params

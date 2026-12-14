@@ -15,7 +15,6 @@ import {
   dropDownListObject,
 } from "../../../Utils/contructObject";
 import PartyOnItems from "./PartyOnItems";
-import { Check } from "lucide-react";
 import { statusDropdown } from "../../../Utils/DropdownData";
 
 import {
@@ -27,14 +26,20 @@ import {
   FancyCheckBox,
   MultiSelectDropdown,
 } from "../../../Inputs";
-import Mastertable from "../MasterTable/Mastertable";
+import CompactMasterTable from "../CompactMaster/CompactMasterTable";
+import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
 import { useGetCurrencyMasterQuery } from "../../../redux/services/CurrencyMasterServices";
 
 import { toast } from "react-toastify";
 
 import GarmentBranchForm from "./GarmentBranchForm.jsx";
 
-const MODEL = "Party Master";
+const TABLE_COLUMNS = [
+  { key: "sno", header: "S.No", width: 70, type: "sno" },
+  { key: "name", header: "Party Name", width: 320, type: "text", searchable: true },
+  { key: "aliasName", header: "Alias Name", width: 320, type: "text", searchable: true },
+  { key: "active", header: "Status", width: 97, type: "status" },
+];
 
 export default function Form({ partyId, onCloseForm }) {
   const [isAddressExpanded, setIsAddressExpanded] = useState(false);
@@ -79,7 +84,6 @@ export default function Form({ partyId, onCloseForm }) {
   const [shippingAddress, setShippingAddress] = useState([]);
   const [contactDetails, setContactDetails] = useState([]);
   const [certificate, setCertificate] = useState([]);
-  const [searchValue, setSearchValue] = useState("");
   const [email, setEmail] = useState("");
   const [branch, setBranch] = useState(false);
   const [errors, setErrors] = useState({});
@@ -107,7 +111,7 @@ export default function Form({ partyId, onCloseForm }) {
     data: allData,
     isLoading,
     isFetching,
-  } = useGetPartyQuery({ params, searchParams: searchValue });
+  } = useGetPartyQuery({ params, searchParams: "" });
 
   const activeTab = useSelector(
     (state) => state.openTabs.tabs.find((tab) => tab.active).name
@@ -288,6 +292,10 @@ export default function Form({ partyId, onCloseForm }) {
       } else {
         returnData = await callback(data).unwrap();
       }
+      if (returnData?.statusCode === 1) {
+        toast.error(returnData?.message || "Operation failed");
+        return;
+      }
       toast.success(text + "Successfully");
       dispatch({
         type: `accessoryItemMaster/invalidateTags`,
@@ -411,7 +419,6 @@ export default function Form({ partyId, onCloseForm }) {
   const onNew = () => {
     setReadOnly(false);
     setForm(true);
-    setSearchValue("");
     setId("");
     syncFormWithDb(undefined);
   };
@@ -497,52 +504,41 @@ export default function Form({ partyId, onCloseForm }) {
       accessor: (item) => item.aliasName,
     },
   ];
-  return (
-    <div onKeyDown={handleKeyDown}>
-      <>
-        <div className="w-full flex justify-between mb-2 items-center px-0.5 p-2">
-          <h1 className="text-2xl font-bold text-gray-800"> Buyer Master</h1>
-          <div className="flex items-center">
-            <button
-              onClick={() => {
-                setForm(true);
-                onNew();
-              }}
-              className="px-3 py-1 text-green-600 hover:bg-green-600 hover:text-white border border-green-600 text-xs rounded"
-            >
-              + Add Party
-            </button>
-          </div>
-        </div>
+  const closeForm = () => {
+    setForm(false);
+    onCloseForm?.();
+    setErrors({});
+    setStep(1);
+    setId("");
+  };
 
-        <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-          {console.log(allData, "alll")}
-        <Mastertable
-              header={`Buyer List`}
-              searchValue={searchValue}
-              setSearchValue={setSearchValue}
-              onDataClick={onDataClick}
-              tableHeaders={tableHeaders}
-              tableDataNames={tableDataNames}
-              data={allData?.data}
-              setReadOnly={setReadOnly}
-              deleteData={deleteData}
-            />
-        </div>
-      </>
+  const modalTitle = !id ? "Add New Party" : readOnly ? "View Party" : "Edit Party";
+
+  return (
+    <div onKeyDown={handleKeyDown} className="px-0">
+      <div className="w-full flex justify-between mb-2 my-2 bg-white mx-1 p-2 items-center">
+        <h1 className="text-[17px] font-bold text-gray-800">Buyer Master</h1>
+        <button
+          onClick={onNew}
+          className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
+        >
+          + Add Party
+        </button>
+      </div>
+
+      <div className="w-full">
+        <CompactMasterTable
+          columns={TABLE_COLUMNS}
+          onDataClick={onDataClick}
+          data={allData?.data}
+          loading={isLoading || isFetching}
+          setReadOnly={setReadOnly}
+          deleteData={deleteData}
+        />
+      </div>
 
       {form === true && (
-        <Modal
-          isOpen={form}
-          form={form}
-          widthClass={"w-[75%] h-[65vh] -mt-10"}
-          onClose={() => {
-            setForm(false);
-            onCloseForm();
-            setErrors({});
-            setStep(1);
-          }}
-        >
+        <>
           <Modal
             isOpen={itemsPopup}
             onClose={() => {
@@ -561,254 +557,153 @@ export default function Form({ partyId, onCloseForm }) {
             />
           </Modal>
 
-          <div className="h-full flex flex-col bg-[#f1f1f0]">
-            {/* Header */}
-            <div className="border-b py-2 px-4 mx-3 my-3 flex justify-between items-center sticky top-0 z-10 bg-white">
-              <div className="w-full flex bg-white p-1 justify-between  items-center">
-        <h1 className="text-2xl font-bold text-gray-800">
-          Buyer Master
-        </h1>
-        </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForm(false);
-                    setSearchValue("");
-                    setId(false);
-                  }}
-                  className="px-3 py-1 text-red-600 hover:bg-red-600 hover:text-white border border-red-600 text-xs rounded"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    deleteData();
-                    setId(id);
-                  }}
-                  className="px-3 py-1 text-red-600 hover:bg-red-600 hover:text-white border border-red-600 text-xs rounded"
-                >
-                  Deleted
-                </button>
-
-                {!readOnly && (
-                  <button
-                    type="button"
-                    onClick={saveData}
-                    className="px-3 py-1 hover:bg-green-600 hover:text-white rounded text-green-600 
-              border border-green-600 flex items-center gap-1 text-xs"
-                  >
-                    <Check size={14} />
-                    {id ? "Update" : "Save"}
-                  </button>
-                )}
+          <CompactMasterFormModal
+            title={modalTitle}
+            widthClass="w-[860px]"
+            onClose={closeForm}
+            onSaveAndClose={saveExitData}
+            onSaveAndNew={saveData}
+            setReadOnly={setReadOnly}
+            deleteData={deleteData}
+            readOnly={readOnly}
+            childRecord={childRecord.current}
+          >
+            <div className={`flex flex-wrap items-center gap-3 mb-3 ${readOnly ? "opacity-80" : ""}`}>
+              <div className="w-[140px]">
+                <FancyCheckBox
+                  label="Is Supplier"
+                  value={isSupplier}
+                  onChange={setSupplier}
+                  readOnly={readOnly}
+                />
               </div>
-            </div>
-
-            <div className="flex-1 overflow-auto p-4">
-              <div className="bg-white p-4 rounded-md border border-gray-200 mb-4">
-                <h3 className="text-sm font-semibold text-gray-900 mb-3">
-                  Party Type
-                </h3>
-                <div className={`space-y-2 ${readOnly ? "opacity-80" : ""}`}>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-6">
+              <div className="w-[140px]">
+                <FancyCheckBox
+                  label="Is Client"
+                  value={isClient}
+                  onChange={setClient}
+                  readOnly={readOnly}
+                />
+              </div>
+              {isSupplier && (
+                <>
+                  <div className="w-[140px]">
                     <FancyCheckBox
-                      label="Is Supplier"
-                      value={isSupplier}
-                      onChange={setSupplier}
+                      label="Grey Yarn"
+                      value={isGy}
+                      onChange={setIsGy}
                       readOnly={readOnly}
-                      className="hover:bg-gray-50 p-3 rounded-lg transition-colors"
                     />
-                    <FancyCheckBox
-                      label="Is Client"
-                      value={isClient}
-                      onChange={setClient}
-                      readOnly={readOnly}
-                      className="hover:bg-gray-50 p-3 rounded-lg transition-colors"
-                    />
-
-                    {isSupplier && (
-                      <>
-                        <FancyCheckBox
-                          label="Grey Yarn"
-                          value={isGy}
-                          onChange={setIsGy}
-                          readOnly={readOnly}
-                          className="hover:bg-gray-100 p-3 rounded-lg"
-                        />
-                        <FancyCheckBox
-                          label="Dyed Yarn"
-                          value={isDy}
-                          onChange={setIsDy}
-                          readOnly={readOnly}
-                          className="hover:bg-gray-100 p-3 rounded-lg"
-                        />
-                        <FancyCheckBox
-                          label="Accessories"
-                          value={isAcc}
-                          onChange={setIsAcc}
-                          readOnly={readOnly}
-                          className="hover:bg-gray-100 p-3 rounded-lg"
-                        />
-                      </>
-                    )}
-
-                    <div className="flex items-center gap-x-2">
-                      <ToggleButton
-                        name="Status"
-                        options={statusDropdown}
-                        value={active}
-                        setActive={setActive}
-                        required={true}
-                        readOnly={readOnly}
-                        className="bg-gray-100 p-1 rounded-lg"
-                        activeClass="bg-[#f1f1f0] shadow-sm text-blue-600"
-                        inactiveClass="text-gray-500"
-                      />
-                    </div>
                   </div>
-                </div>
-              </div>
-
-              {/* Party Details Section */}
-              <div className="bg-white p-4 rounded-md border border-gray-200 mb-4">
-                <h3 className="text-sm font-semibold text-gray-900 mb-3">
-                  Party Details
-                </h3>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-                  <TextInput
-                    name="Party Name"
-                    type="text"
-                    value={name}
-                    setValue={setName}
-                    required={true}
-                    readOnly={readOnly}
-                    disabled={childRecord.current > 0}
-                    onBlur={(e) => {
-                      if (aliasName) return;
-                      setAliasName(e.target.value);
-                    }}
-                    className="focus:ring-2 focus:ring-blue-100"
-                  />
-
-                  <TextInput
-                    name="Alias Name"
-                    type="text"
-                    value={aliasName}
-                    setValue={setAliasName}
-                    required={true}
-                    readOnly={readOnly}
-                    disabled={childRecord.current > 0}
-                    className="focus:ring-2 focus:ring-blue-100"
-                  />
-
-                  <TextInput
-                    name="Pan No"
-                    type="pan_no"
-                    value={panNo}
-                    setValue={setPanNo}
-                    readOnly={readOnly}
-                    disabled={childRecord.current > 0}
-                    className="focus:ring-2 focus:ring-blue-100"
-                  />
-
-                  <TextInput
-                    name="GST No"
-                    type="text"
-                    value={gstNo}
-                    setValue={setGstNo}
-                    readOnly={readOnly}
-                    className="focus:ring-2 focus:ring-blue-100"
-                  />
-
-                  <TextInput
-                    name="Pincode"
-                    type="number"
-                    value={pincode}
-                    setValue={setPincode}
-                    readOnly={readOnly}
-                    disabled={childRecord.current > 0}
-                    className="focus:ring-2 focus:ring-blue-100"
-                  />
-
-                  <TextInput
-                    name="CST No"
-                    type="text"
-                    value={cstNo}
-                    setValue={setCstNo}
-                    readOnly={readOnly}
-                    disabled={childRecord.current > 0}
-                    className="focus:ring-2 focus:ring-blue-100"
-                  />
-
-                  <TextInput
-                    name="Fax No"
-                    type="text"
-                    value={faxNo}
-                    setValue={setFaxNo}
-                    readOnly={readOnly}
-                    disabled={childRecord.current > 0}
-                    className="focus:ring-2 focus:ring-blue-100"
-                  />
-
-                  {/* <DropdownInput
-                    name="Currency"
-                    options={dropDownListObject(
-                      id
-                        ? currencyList?.data ?? []
-                        : currencyList?.data?.filter((item) => item.active) ??
-                            [],
-                      "name",
-                      "id"
-                    )}
-                    value={currency}
-                    setValue={setCurrency}
-                    readOnly={readOnly}
-                    disabled={childRecord.current > 0}
-                    className="focus:ring-2 focus:ring-blue-100"
-                  /> */}
-
-                  <DropdownInput
-                    name="City/State Name"
-                    options={dropDownListMergedObject(
-                      id
-                        ? cityList?.data
-                        : cityList?.data?.filter((item) => item.active),
-                      "name",
-                      "id"
-                    )}
-                    value={city}
-                    setValue={setCity}
-                    required={true}
-                    readOnly={readOnly}
-                    disabled={childRecord.current > 0}
-                    className="focus:ring-2 focus:ring-blue-100"
-                  />
-
-                  {/* <TextInput
-                    name="PayTerm Days"
-                    type="name"
-                    value={payTermDay}
-                    setValue={setPayTermDay}
-                    readOnly={readOnly}
-                    disabled={childRecord.current > 0}
-                    className="focus:ring-2 focus:ring-blue-100"
-                  /> */}
-                     {/* <button
-              onClick={() => {
-               setBranch(true)
-              }}
-              className="px-3 py-1 w-40 text-[12px] text-green-600 hover:bg-green-600 hover:text-white border border-green-600  rounded"
-            >
-              + Add Branch
-            </button> */}
-                  {branch && <GarmentBranchForm onClose = {()=>setBranch(false)} />}
-                </div>
-              </div>
+                  <div className="w-[140px]">
+                    <FancyCheckBox
+                      label="Dyed Yarn"
+                      value={isDy}
+                      onChange={setIsDy}
+                      readOnly={readOnly}
+                    />
+                  </div>
+                  <div className="w-[140px]">
+                    <FancyCheckBox
+                      label="Accessories"
+                      value={isAcc}
+                      onChange={setIsAcc}
+                      readOnly={readOnly}
+                    />
+                  </div>
+                </>
+              )}
+              <ToggleButton
+                name="Status"
+                options={statusDropdown}
+                value={active}
+                setActive={setActive}
+                required={true}
+                readOnly={readOnly}
+              />
             </div>
-          </div>
-        </Modal>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-1 [&_label]:font-semibold [&_label]:text-gray-800">
+              <TextInput
+                name="Party Name"
+                type="text"
+                value={name}
+                setValue={setName}
+                required={true}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+                onBlur={(e) => {
+                  if (aliasName) return;
+                  setAliasName(e.target.value);
+                }}
+              />
+              <TextInput
+                name="Alias Name"
+                type="text"
+                value={aliasName}
+                setValue={setAliasName}
+                required={true}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+              />
+              <TextInput
+                name="Pan No"
+                type="pan_no"
+                value={panNo}
+                setValue={setPanNo}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+              />
+              <TextInput
+                name="GST No"
+                type="text"
+                value={gstNo}
+                setValue={setGstNo}
+                readOnly={readOnly}
+              />
+              <TextInput
+                name="Pincode"
+                type="number"
+                value={pincode}
+                setValue={setPincode}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+              />
+              <TextInput
+                name="CST No"
+                type="text"
+                value={cstNo}
+                setValue={setCstNo}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+              />
+              <TextInput
+                name="Fax No"
+                type="text"
+                value={faxNo}
+                setValue={setFaxNo}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+              />
+              <DropdownInput
+                name="City/State Name"
+                options={dropDownListMergedObject(
+                  id
+                    ? cityList?.data
+                    : cityList?.data?.filter((item) => item.active),
+                  "name",
+                  "id"
+                )}
+                value={city}
+                setValue={setCity}
+                required={true}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+              />
+              {branch && <GarmentBranchForm onClose={() => setBranch(false)} />}
+            </div>
+          </CompactMasterFormModal>
+        </>
       )}
     </div>
   );

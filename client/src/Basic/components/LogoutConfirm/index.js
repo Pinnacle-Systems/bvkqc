@@ -1,5 +1,5 @@
 import React from "react";
-import { ExclamationCircleIcon } from "@heroicons/react/solid";
+import { ExclamationCircleIcon } from "@heroicons/react/24/solid";
 import { useNavigate } from "react-router-dom";
 import { LOGIN } from "../../../Route/urlPaths";
 

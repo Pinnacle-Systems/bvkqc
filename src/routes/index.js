@@ -52,3 +52,4 @@ export { default as InchargeLineListMaster }  from "./LineAllocationInchargeMast
 
 
 export { default as machine } from "./machine.route.js"
+export { default as menu } from "./menu.route.js"
