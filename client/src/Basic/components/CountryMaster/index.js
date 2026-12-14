@@ -165,10 +165,11 @@ export default function Form() {
   };
 
   const saveData = async (exitAfterSave = false) => {
-    if (!validateData(data)) {
-      toast.error("Please fill all required fields...!");
-      return;
-    }
+    console.log(data, "data")
+    // if (!validateData(data)) {
+    //   toast.error("Please fill all required fields...!");
+    //   return;
+    // }
     if (!window.confirm("Are you sure save the details ...?")) return;
 
     try {
@@ -190,7 +191,7 @@ export default function Form() {
 
   const deleteData = async () => {
     if (!id) return;
-    
+
     if (childRecord.current > 0) {
       toast.error("Cannot delete - child records exist");
       return;
@@ -199,7 +200,7 @@ export default function Form() {
     if (!window.confirm("Are you sure to delete...?")) {
       return;
     }
-    
+
     try {
       const deldata = await removeData(id).unwrap();
       if (deldata?.statusCode === 1) {
@@ -281,11 +282,10 @@ export default function Form() {
                     </td>
                     <td className="px-4 py-3 text-sm">
                       <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          save.active
-                            ? "bg-green-100 text-green-800"
-                            : "bg-gray-100 text-gray-800"
-                        }`}
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${save.active
+                          ? "bg-green-100 text-green-800"
+                          : "bg-gray-100 text-gray-800"
+                          }`}
                       >
                         {save.active ? "Active" : "Inactive"}
                       </span>
@@ -327,8 +327,8 @@ export default function Form() {
   const modalTitle = !id
     ? "Add New Country"
     : readOnly
-    ? "View Country"
-    : "Edit Country";
+      ? "View Country"
+      : "Edit Country";
 
   return (
     <div onKeyDown={handleKeyDown} className="px-0">

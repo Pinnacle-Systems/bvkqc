@@ -1,5 +1,6 @@
 export { default as countryMasterApi } from "./CountryMasterService";
 export {default as defectMasterApi} from "./DefectMasterService";
+export { default as defectGroupMasterApi } from "./DefectGroupMasterService";
 export {default as defectCorrectionMasterApi}from "./DefectCorrectionMasterService"
 export { default as pageMasterApi } from "./PageMasterService";
 export { default as stateMasterApi } from "./StateMasterService";
@@ -42,6 +43,7 @@ export { default as TaxTermMasterApi } from './TaxTermMasterServices'
 export { default as TaxTemplateApi } from './TaxTemplateServices'
 export { default as TermsAndConditionsMasterApi } from "./TermsAndConditionsService";
 export { default as machineMasterApi } from "./MachineMasterService"
+export { default as machineOilLeakageApi } from "./MachineOilLeakageService"
 export { default as lineAllocationMasterApi } from "./InchargeLineListMaster";
 export { default as operationMasterApi} from "./OprtaionMasterService"
 

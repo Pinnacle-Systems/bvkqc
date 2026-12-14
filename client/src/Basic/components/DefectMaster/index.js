@@ -8,7 +8,8 @@ import {
   useGetDefectByIdQuery,
   useUpdateDefectMutation,
 } from "../../../redux/services/DefectMasterService";
-import { TextInput, Modal, ToggleButton } from "../../../Inputs";
+import { useGetDefectGroupQuery } from "../../../redux/services/DefectGroupMasterService";
+import { TextInput, Modal, ToggleButton, DropdownInput } from "../../../Inputs";
 import { statusDropdown } from "../../../Utils/DropdownData";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
@@ -17,6 +18,7 @@ const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
   { key: "name", header: "Defect Name", width: 230, type: "text", searchable: true },
   { key: "code", header: "Code", width: 140, type: "text", searchable: true },
+  { key: "groupName", header: "Group", width: 180, type: "text", searchable: true },
   { key: "active", header: "Status", width: 97, type: "status" },
 ];
 
@@ -31,6 +33,7 @@ export default function Form() {
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
+  const [defectGroupId, setDefectGroupId] = useState("");
   const [active, setActive] = useState(true);
   const [errors, setErrors] = useState({});
   const childRecord = useRef(0);
@@ -64,6 +67,19 @@ export default function Form() {
     isLoading: isSingleLoading,
   } = useGetDefectByIdQuery(id, { skip: !id });
 
+  const { data: groupData } = useGetDefectGroupQuery({ params, searchParams: "" });
+
+  // Active groups can be picked; the defect's current group stays listed even if it was made inactive.
+  const groupOptions = (groupData?.data || [])
+    .filter((g) => g.active || String(g.id) === String(defectGroupId))
+    .map((g) => ({ show: g.name, value: g.id }));
+
+  // Flatten the group name so the table can show and filter it.
+  const tableData = allData?.data?.map((row) => ({
+    ...row,
+    groupName: row.DefectGroup?.name || "",
+  }));
+
   const [addData] = useAddDefectMutation();
   const [updateData] = useUpdateDefectMutation();
   const [removeData] = useDeleteDefectMutation();
@@ -74,6 +90,7 @@ export default function Form() {
     const partialData = {
       name,
       code,
+      defectGroupId,
       active,
       timestamp: new Date().toISOString(),
     };
@@ -96,6 +113,7 @@ export default function Form() {
   const loadPartialSave = (partial) => {
     setName(partial.name);
     setCode(partial.code || "");
+    setDefectGroupId(partial.defectGroupId || "");
     setActive(partial.active);
     setPartialId(partial.id);
     setForm(true);
@@ -115,12 +133,14 @@ export default function Form() {
         setReadOnly(false);
         setName("");
         setCode("");
+        setDefectGroupId("");
         setActive(true);
         childRecord.current = 0;
       } else {
         setReadOnly(true);
         setName(data?.name || "");
         setCode(data?.code || "");
+        setDefectGroupId(data?.defectGroupId ?? "");
         setActive(data?.active ?? true);
         childRecord.current = data?.childRecord ? data?.childRecord : 0;
       }
@@ -135,13 +155,14 @@ export default function Form() {
   const data = {
     name: name.trim(),
     code: code.trim(),
+    defectGroupId: defectGroupId ? parseInt(defectGroupId) : "",
     active,
     companyId: params.companyId,
     id,
   };
 
   const validateData = (data) => {
-    return Boolean(data.name && data.code);
+    return Boolean(data.name && data.code && data.defectGroupId);
   };
 
   const handleSubmitCustom = async (callback, data, text) => {
@@ -233,6 +254,7 @@ export default function Form() {
     setForm(true);
     setName("");
     setCode("");
+    setDefectGroupId("");
     setActive(true);
     setErrors({});
   };
@@ -260,6 +282,9 @@ export default function Form() {
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Name
                   </th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Group
+                  </th>
                 
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Status
@@ -276,6 +301,9 @@ export default function Form() {
                 {partialSaves.map((save) => (
                   <tr key={save.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm">{save.name}</td>
+                    <td className="px-4 py-3 text-sm">
+                      {groupData?.data?.find((g) => String(g.id) === String(save.defectGroupId))?.name || "-"}
+                    </td>
                     
                     <td className="px-4 py-3 text-sm">
                       <span
@@ -356,7 +384,7 @@ export default function Form() {
         <CompactMasterTable
           columns={TABLE_COLUMNS}
           onDataClick={onDataClick}
-          data={allData?.data}
+          data={tableData}
           loading={isLoading || isFetching}
           setReadOnly={setReadOnly}
           deleteData={deleteData}
@@ -397,6 +425,14 @@ export default function Form() {
                 error={errors.code}
               />
             </div>
+            <DropdownInput
+              name="Defect Group"
+              options={groupOptions}
+              value={defectGroupId}
+              setValue={setDefectGroupId}
+              required={true}
+              readOnly={readOnly}
+            />
             <div>
               <label className="block text-xs mb-1.5">
                 Status<span className="text-red-500">*</span>

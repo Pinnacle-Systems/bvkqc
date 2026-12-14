@@ -169,17 +169,16 @@ const SidebarComponent = ({
                               dispatch(push(page));
                               secureLocalStorage.setItem(
                                 sessionStorage.getItem("sessionId") +
-                                  "currentPage",
+                                "currentPage",
                                 page?.id
                               );
                               setIsMainDropdownOpen(false);
                               setIsOpen(false);
                             }}
-                            className={`bg-[#F1F2F4] rounded-xl p-3 text-xs text-center transition-all duration-200 ${
-                              page.link
+                            className={`bg-[#F1F2F4] rounded-xl p-3 text-xs text-center transition-all duration-200 ${page.link
                                 ? "hover:bg-indigo-100 cursor-pointer hover:shadow-md"
                                 : "opacity-50 cursor-not-allowed"
-                            }`}
+                              }`}
                           >
                             <div className="flex flex-col items-center justify-center space-y-2">
                               <div className="flex items-center justify-center bg-white rounded-lg  shadow-inner">
