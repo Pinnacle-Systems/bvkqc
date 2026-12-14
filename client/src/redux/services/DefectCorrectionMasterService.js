@@ -80,6 +80,7 @@ const defectCorrectionMasterApi = createApi({
 export const {
   useGetdefectCorrectionQuery,
   useGetdefectCorrectionByIdQuery,
+  useLazyGetdefectCorrectionByIdQuery,
   useAdddefectCorrectionMutation,
   useUpdatedefectCorrectionMutation,
   useDeletedefectCorrectionMutation,

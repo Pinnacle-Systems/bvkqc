@@ -3,6 +3,7 @@ import secureLocalStorage from "react-secure-storage";
 import {
   useGetStateQuery,
   useGetStateByIdQuery,
+  useLazyGetStateByIdQuery,
   useAddStateMutation,
   useUpdateStateMutation,
   useDeleteStateMutation,
@@ -76,6 +77,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   const [addData] = useAddStateMutation();
   const [updateData] = useUpdateStateMutation();
   const [removeData] = useDeleteStateMutation();
+  const [fetchStateById] = useLazyGetStateByIdQuery();
 
   // Rows for the compact table: flatten the nested country name so it can be shown/filtered.
   const tableRows = useMemo(
@@ -226,12 +228,13 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
     }
   };
 
-  const deleteData = async () => {
-    if (id) {
+  // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
+  const deleteData = async (rowId = id) => {
+    if (rowId) {
       if (!window.confirm("Are you sure you want to delete this state?")) return;
-      
+
       try {
-        const result = await removeData(id).unwrap();
+        const result = await removeData(rowId).unwrap();
         if (result.statusCode === 1) {
           toast.error(result.message);
           return;
@@ -246,6 +249,38 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
       } catch (error) {
         toast.error(error.data?.message || "Something went wrong");
       }
+    }
+  };
+
+  // Delete icon in the list: confirm right away, without opening the View State popup.
+  const deleteRow = async (rowId) => {
+    if (!rowId) return;
+
+    try {
+      const res = await fetchStateById(rowId).unwrap();
+      if (res?.data?.childRecord > 0) {
+        toast.error("Cannot delete - child records exist");
+        return;
+      }
+    } catch (error) {
+      console.error("Child record check failed:", error);
+    }
+
+    if (!window.confirm("Are you sure you want to delete this state?")) return;
+
+    try {
+      const result = await removeData(rowId).unwrap();
+      if (result.statusCode === 1) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success("Deleted Successfully");
+      dispatch({
+        type: `countryMaster/invalidateTags`,
+        payload: ['Countries'],
+      });
+    } catch (error) {
+      toast.error(error.data?.message || "Something went wrong");
     }
   };
 
@@ -417,6 +452,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
             loading={isLoading || isFetching}
             setReadOnly={setReadOnly}
             deleteData={deleteData}
+            onDelete={deleteRow}
           />
         </div>
         )}

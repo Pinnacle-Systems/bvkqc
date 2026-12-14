@@ -20,12 +20,22 @@ async function get(req) {
   }
 }
 
+// An operation is referenced by Sample Measurements. Returns the "cannot delete" message when it is in
+// use, otherwise null.
+async function deleteBlockMessage(id) {
+  const count = await prisma.sSampleMeasurement.count({
+    where: { operationId: parseInt(id) },
+  });
+  if (!count) return null;
+  return `Cannot delete this Operation Master because it is currently associated with Sample Measurement (${count} record${count > 1 ? "s" : ""}).`;
+}
+
 async function getOne(id) {
   const data = await prisma.operation.findUnique({
     where: { id: parseInt(id) },
   });
   if (!data) return NoRecordFound("Operation");
-  return { statusCode: 0, data };
+  return { statusCode: 0, data: { ...data, deleteBlockMessage: await deleteBlockMessage(id) } };
 }
 
 async function getSearch(req) {
@@ -123,6 +133,9 @@ async function remove(operationId, byReference = false) {
       });
       return { statusCode: 0, deleted };
     }
+
+    const blocked = await deleteBlockMessage(operation.id);
+    if (blocked) return fail(blocked);
 
     const data = await prisma.operation.delete({
       where: { id: operation.id },

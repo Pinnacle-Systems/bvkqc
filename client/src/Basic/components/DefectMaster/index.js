@@ -6,6 +6,7 @@ import {
   useDeleteDefectMutation,
   useGetDefectQuery,
   useGetDefectByIdQuery,
+  useLazyGetDefectByIdQuery,
   useUpdateDefectMutation,
 } from "../../../redux/services/DefectMasterService";
 import { useGetDefectGroupQuery } from "../../../redux/services/DefectGroupMasterService";
@@ -86,6 +87,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   const [addData] = useAddDefectMutation();
   const [updateData] = useUpdateDefectMutation();
   const [removeData] = useDeleteDefectMutation();
+  const [fetchDefectById] = useLazyGetDefectByIdQuery();
 
   // Partial-save button is not exposed in the form UI (it was already commented out before).
   // eslint-disable-next-line no-unused-vars
@@ -217,20 +219,34 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
     }
   };
 
-  const deleteData = async () => {
-    if (!id) return;
-    
+  // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
+  const deleteData = async (rowId = id) => {
+    if (!rowId) return;
+
     if (childRecord.current > 0) {
       toast.error("Cannot delete - child records exist");
       return;
     }
 
-    if (!window.confirm("Are you sure to delete...?")) {
+    // From the list the record isn't loaded, so check where the defect is used before confirming.
+    if (rowId !== id) {
+      try {
+        const res = await fetchDefectById(rowId).unwrap();
+        if (res?.data?.deleteBlockMessage) {
+          toast.error(res.data.deleteBlockMessage);
+          return;
+        }
+      } catch (error) {
+        console.error("Child record check failed:", error);
+      }
+    }
+
+    if (!window.confirm("Are you sure you want to delete this Defect Master?")) {
       return;
     }
-    
+
     try {
-      const deldata = await removeData(id).unwrap();
+      const deldata = await removeData(rowId).unwrap();
       if (deldata?.statusCode === 1) {
         toast.error(deldata?.message);
         return;
@@ -403,6 +419,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
           loading={isLoading || isFetching}
           setReadOnly={setReadOnly}
           deleteData={deleteData}
+          onDelete={deleteData}
         />
       </div>
       )}

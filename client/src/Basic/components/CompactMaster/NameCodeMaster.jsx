@@ -34,6 +34,9 @@ const TABLE_COLUMNS = [
  *                  "userCompanyId"; e.g. "currentBranchId" for branch-based masters
  *   modalWidthClass  optional width class of the modal (default: the shared compact width), for
  *                    masters whose long title would wrap the header buttons
+ *   rowDelete      set true so the list's Delete icon confirms and deletes directly, without
+ *                  opening the View popup (default false: the old behaviour)
+ *   deleteMessage  text of the delete confirmation (default "Are you sure to delete...?")
  *   startNew / onClose / onSaved
  *                let another form reuse the Add New modal: startNew opens it straight away
  *                and hides the list page, onClose runs when the modal closes, onSaved(id)
@@ -51,6 +54,8 @@ export default function NameCodeMaster({
   nameHeader = "Name",
   companyKey = "userCompanyId",
   modalWidthClass,
+  rowDelete = false,
+  deleteMessage = "Are you sure to delete...?",
   startNew = false,
   onClose = null,
   onSaved = null,
@@ -82,6 +87,9 @@ export default function NameCodeMaster({
   const [addData] = api.useAddMutation();
   const [updateData] = api.useUpdateMutation();
   const [removeData] = api.useDeleteMutation();
+  // Optional (only for masters that check child records before a list-row delete).
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  const [fetchById] = api.useLazyGetByIdQuery ? api.useLazyGetByIdQuery() : [null];
 
   const syncFormWithDb = useCallback(
     (data) => {
@@ -170,16 +178,34 @@ export default function NameCodeMaster({
     else onNew();
   };
 
-  const deleteData = async () => {
-    if (!id) return;
-    if (childRecord.current > 0) {
+  // rowId is passed only when deleting from the list icon (no popup); the popup's Delete button
+  // calls it without arguments and uses the open record.
+  const deleteData = async (rowId) => {
+    const deleteId = rowId ?? id;
+    if (!deleteId) return;
+    if (rowId === undefined && childRecord.current > 0) {
       toast.error("Cannot delete - child records exist");
       return;
     }
-    if (!window.confirm("Are you sure to delete...?")) return;
+    // From the list the record isn't loaded, so check for child records before confirming.
+    if (rowId !== undefined && fetchById) {
+      try {
+        const res = await fetchById(rowId).unwrap();
+        // childRecord/childMessage (also lock the popup's fields) or deleteBlockMessage (delete check only)
+        if (res?.data?.deleteBlockMessage || res?.data?.childRecord > 0) {
+          toast.error(
+            res.data.deleteBlockMessage || res.data.childMessage || "Cannot delete - child records exist"
+          );
+          return;
+        }
+      } catch (error) {
+        console.error("Child record check failed:", error);
+      }
+    }
+    if (!window.confirm(deleteMessage)) return;
 
     try {
-      const deldata = await removeData(id).unwrap();
+      const deldata = await removeData(deleteId).unwrap();
       if (deldata?.statusCode === 1) {
         toast.error(deldata?.message);
         return;
@@ -239,6 +265,7 @@ export default function NameCodeMaster({
               loading={isLoading || isFetching}
               setReadOnly={setReadOnly}
               deleteData={deleteData}
+              onDelete={rowDelete ? deleteData : undefined}
             />
           </div>
         </>

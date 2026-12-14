@@ -3,6 +3,7 @@ import secureLocalStorage from "react-secure-storage";
 import {
   useGetDepartmentQuery,
   useGetDepartmentByIdQuery,
+  useLazyGetDepartmentByIdQuery,
   useAddDepartmentMutation,
   useUpdateDepartmentMutation,
   useDeleteDepartmentMutation,
@@ -50,6 +51,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   const [addData] = useAddDepartmentMutation();
   const [updateData] = useUpdateDepartmentMutation();
   const [removeData] = useDeleteDepartmentMutation();
+  const [fetchDepartmentById] = useLazyGetDepartmentByIdQuery();
 
   const syncFormWithDb = useCallback(
     (data) => {
@@ -124,13 +126,26 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
     }
   };
 
-  const deleteData = async () => {
-    if (id) {
-      if (!window.confirm("Are you sure to delete...?")) {
+  // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
+  const deleteData = async (rowId = id) => {
+    if (rowId) {
+      // From the list the record isn't loaded, so check for employees using it before confirming.
+      if (rowId !== id) {
+        try {
+          const res = await fetchDepartmentById(rowId).unwrap();
+          if (res?.data?.childRecord > 0) {
+            toast.error(res.data.childMessage || "Cannot delete - child records exist");
+            return;
+          }
+        } catch (error) {
+          console.error("Child record check failed:", error);
+        }
+      }
+      if (!window.confirm("Are you sure you want to delete this Department Master?")) {
         return;
       }
       try {
-        const deldata = await removeData(id).unwrap();
+        const deldata = await removeData(rowId).unwrap();
         if (deldata?.statusCode == 1) {
           toast.error(deldata?.message);
           setForm(false);
@@ -207,6 +222,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
             loading={isLoading || isFetching}
             setReadOnly={setReadOnly}
             deleteData={deleteData}
+            onDelete={deleteData}
           />
         </div>
       )}

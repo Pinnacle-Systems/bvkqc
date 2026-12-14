@@ -3,6 +3,7 @@ import secureLocalStorage from "react-secure-storage";
 import {
   useGetLineMasterQuery,
   useGetLineMasterByIdQuery,
+  useLazyGetLineMasterByIdQuery,
   useAddLineMasterMutation,
   useUpdateLineMasterMutation,
   useDeleteLineMasterMutation
@@ -91,6 +92,7 @@ export default function LineMaster() {
   const [addData] = useAddLineMasterMutation();
   const [updateData] = useUpdateLineMasterMutation();
   const [removeData] = useDeleteLineMasterMutation();
+  const [fetchLineById] = useLazyGetLineMasterByIdQuery();
 
   const data = {
     lineNo,
@@ -176,7 +178,21 @@ export default function LineMaster() {
 
   const deleteData = async (idToDelete = id) => {
     if (!idToDelete) return;
-    if (!window.confirm("Are you sure you want to delete?")) return;
+
+    // From the list icon the record isn't loaded, so check where the line is used before confirming.
+    if (idToDelete !== id) {
+      try {
+        const res = await fetchLineById(idToDelete).unwrap();
+        if (res?.data?.deleteBlockMessage) {
+          toast.error(res.data.deleteBlockMessage);
+          return;
+        }
+      } catch (error) {
+        console.error("Child record check failed:", error);
+      }
+    }
+
+    if (!window.confirm("Are you sure you want to delete this Line Master?")) return;
 
     try {
       const result = await removeData(idToDelete).unwrap();
@@ -234,6 +250,7 @@ export default function LineMaster() {
           loading={isLoading || isFetching}
           setReadOnly={setReadOnly}
           deleteData={deleteData}
+          onDelete={deleteData}
         />
       </div>
 

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef, useCallback, useMemo } from "react"
 import secureLocalStorage from "react-secure-storage";
 import {   useGetdefectCorrectionQuery,
   useGetdefectCorrectionByIdQuery,
+  useLazyGetdefectCorrectionByIdQuery,
   useAdddefectCorrectionMutation,
   useUpdatedefectCorrectionMutation,
   useDeletedefectCorrectionMutation,} from "../../../redux/services/DefectCorrectionMasterService";
@@ -64,6 +65,7 @@ export default function Form() {
   const [addData] = useAdddefectCorrectionMutation();
   const [updateData] = useUpdatedefectCorrectionMutation();
   const [removeData] = useDeletedefectCorrectionMutation();
+  const [fetchCorrectionById] = useLazyGetdefectCorrectionByIdQuery();
 
   // Flatten the nested defect name so the compact table can show and filter it.
   const tableRows = useMemo(
@@ -203,12 +205,25 @@ export default function Form() {
     }
   };
 
-  const deleteData = async () => {
-    if (id) {
-      if (!window.confirm("Are you sure you want to delete this defectCorrection?")) return;
-      
+  // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
+  const deleteData = async (rowId = id) => {
+    if (rowId) {
+      // From the list the record isn't loaded, so check where it is used before confirming.
+      if (rowId !== id) {
+        try {
+          const res = await fetchCorrectionById(rowId).unwrap();
+          if (res?.data?.deleteBlockMessage) {
+            toast.error(res.data.deleteBlockMessage);
+            return;
+          }
+        } catch (error) {
+          console.error("Child record check failed:", error);
+        }
+      }
+      if (!window.confirm("Are you sure you want to delete this Defect Correction Master?")) return;
+
       try {
-        const result = await removeData(id).unwrap();
+        const result = await removeData(rowId).unwrap();
         if (result.statusCode === 1) {
           toast.error(result.message);
           return;
@@ -375,6 +390,7 @@ export default function Form() {
             loading={isLoading || isFetching}
             setReadOnly={setReadOnly}
             deleteData={deleteData}
+            onDelete={deleteData}
           />
         </div>
 

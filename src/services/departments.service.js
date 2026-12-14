@@ -14,6 +14,22 @@ async function get(req) {
 }
 
 
+// Names of the employees (first few) that use this department, for the "cannot delete" message.
+async function employeeNames(id) {
+    const employees = await prisma.employee.findMany({
+        where: { departmentId: parseInt(id) },
+        select: { name: true },
+        take: 5,
+    });
+    return employees.map((e) => e.name).filter(Boolean);
+}
+
+function inUseMessage(names, count) {
+    const list = names.join(", ");
+    const more = count > names.length ? ` and ${count - names.length} more` : "";
+    return `Cannot delete this Department Master because it is currently associated with Employee: ${list}${more}.`;
+}
+
 async function getOne(id) {
     const childRecord = await prisma.employee.count({ where: { departmentId: parseInt(id) } });
     const data = await prisma.department.findUnique({
@@ -22,7 +38,8 @@ async function getOne(id) {
         }
     })
     if (!data) return NoRecordFound("Department");
-    return { statusCode: 0, data: {...data, ...{childRecord}} };
+    const childMessage = childRecord > 0 ? inUseMessage(await employeeNames(id), childRecord) : undefined;
+    return { statusCode: 0, data: {...data, ...{childRecord, childMessage}} };
 }
 
 async function getSearch(req) {
@@ -103,6 +120,8 @@ async function update(id, body) {
 };
 
 async function remove(id) {
+    const inUse = await prisma.employee.count({ where: { departmentId: parseInt(id) } });
+    if (inUse > 0) return { statusCode: 1, message: inUseMessage(await employeeNames(id), inUse) };
     const data = await prisma.department.delete({
         where: {
             id: parseInt(id)

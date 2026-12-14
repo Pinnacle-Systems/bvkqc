@@ -80,6 +80,7 @@ const employeeCategoryApi = createApi({
 export const {
   useGetEmployeeCategoryQuery,
   useGetEmployeeCategoryByIdQuery,
+  useLazyGetEmployeeCategoryByIdQuery,
   useAddEmployeeCategoryMutation,
   useUpdateEmployeeCategoryMutation,
   useDeleteEmployeeCategoryMutation,

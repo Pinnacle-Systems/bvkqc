@@ -81,6 +81,7 @@ export const {
   useGetStateQuery,
   useGetStateByIdQuery,
   useAddStateMutation,
+  useLazyGetStateByIdQuery,
   useUpdateStateMutation,
   useDeleteStateMutation,
 } = stateMasterApi;

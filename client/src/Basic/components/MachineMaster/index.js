@@ -132,8 +132,8 @@ export default function Form() {
     else onNew();
   };
 
-  const deleteData = async () => {
-    if (!id) return;
+  const deleteData = async (rowId = id) => {
+  if(rowId) {
 
     if (childRecord.current > 0) {
       toast.error("Cannot delete - child records exist");
@@ -142,7 +142,7 @@ export default function Form() {
     if (!window.confirm("Are you sure to delete...?")) return;
 
     try {
-      const deldata = await removeData(id).unwrap();
+      const deldata = await removeData(rowId).unwrap();
       if (deldata?.statusCode === 1) {
         toast.error(deldata?.message);
         return;
@@ -153,6 +153,7 @@ export default function Form() {
       toast.error("Something went wrong");
       console.error("Delete error:", error);
     }
+  }
   };
 
   const handleKeyDown = (event) => {
@@ -193,6 +194,7 @@ export default function Form() {
           loading={isLoading || isFetching}
           setReadOnly={setReadOnly}
           deleteData={deleteData}
+          onDelete={deleteData}
         />
       </div>
 

@@ -513,13 +513,14 @@ export default function Form({ partyId, onCloseForm }) {
   };
   console.log(id, "id");
 
-  const deleteData = async () => {
-    if (id) {
-      if (!window.confirm("Are you sure to delete...?")) {
+  // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
+  const deleteData = async (rowId = id) => {
+    if (rowId) {
+      if (!window.confirm("Are you sure you want to delete this PartyMaster?")) {
         return;
       }
       try {
-        let deldata = await removeData(id).unwrap();
+        let deldata = await removeData(rowId).unwrap();
         if (deldata?.statusCode == 1) {
           toast.error(deldata?.message);
           return;
@@ -738,6 +739,7 @@ export default function Form({ partyId, onCloseForm }) {
           loading={isLoading || isFetching}
           setReadOnly={setReadOnly}
           deleteData={deleteData}
+          onDelete={deleteData}
         />
       </div>
 

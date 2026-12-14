@@ -152,24 +152,25 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
     }
   };
 
-  const deleteData = async () => {
-    if (!id) return;
-    if (!window.confirm("Are you sure to delete...?")) return;
-    try {
-      const deldata = await removeData(id).unwrap();
-      if (deldata?.statusCode === 1) {
-        toast.error(deldata?.message);
-        closeForm();
-        return;
-      }
-      dispatch({
-        type: `StateMaster/invalidateTags`,
-        payload: ["State"],
-      });
-      toast.success("Deleted Successfully");
-      closeForm();
-    } catch (error) {
-      toast.error("something went wrong");
+  const deleteData = async (rowId = id) => {
+    if (rowId) {
+        if (!window.confirm("Are you sure to delete...?")) return;
+        try {
+          const deldata = await removeData(rowId).unwrap();
+          if (deldata?.statusCode === 1) {
+            toast.error(deldata?.message);
+            closeForm();
+            return;
+          }
+          dispatch({
+            type: `StateMaster/invalidateTags`,
+            payload: ["State"],
+          });
+          toast.success("Deleted Successfully");
+          closeForm();
+        } catch (error) {
+          toast.error("something went wrong");
+        }
     }
   };
 
@@ -237,6 +238,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
               loading={isLoading || isFetching}
               setReadOnly={setReadOnly}
               deleteData={deleteData}
+              onDelete={deleteData}
             />
           </div>
         </>

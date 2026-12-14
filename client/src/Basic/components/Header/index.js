@@ -3,6 +3,7 @@ import dp from "../../../assets/default-dp.png";
 import { Bell } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Profile from "./Profile";
+import GlobalSearch from "./GlobalSearch";
 import logo from "../../../assets/bvk.jpeg";
 import { useGetPageGroupQuery } from "../../../redux/services/PageGroupMasterServices";
 import secureLocalStorage from "react-secure-storage";
@@ -19,7 +20,7 @@ import { push } from "../../../redux/features/opentabs";
 
 const BASE_URL = process.env.REACT_APP_SERVER_URL;
 
-const Header = ({ profile, setProfile, setLogout, logout }) => {
+const Header = ({ profile, setProfile, setLogout, logout, setIsGlobalOpen }) => {
   const [hideNavBar, sethideNavBar] = useState(true);
   const [allowedPages, setAllowedPages] = useState([]);
   const { data: pageGroup } = useGetPageGroupQuery({ searchParams: "" });
@@ -187,6 +188,24 @@ const Header = ({ profile, setProfile, setLogout, logout }) => {
       </div> */}
 
       <div className="flex items-center space-x-2">
+        <GlobalSearch pages={allowedPages} />
+
+        {setIsGlobalOpen && (
+          <div className="relative group">
+            <button
+              type="button"
+              onClick={() => setIsGlobalOpen(true)}
+              className="p-1.5 rounded-full hover:bg-gray-100 transition-all"
+            >
+              <Globe className="text-gray-600" size={16} />
+            </button>
+            <div className="absolute right-0 -bottom-7 bg-gray-800 text-white text-xs px-1.5 py-1 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none">
+              Branch &amp; Financial Year
+              <div className="absolute -top-1 right-2.5 w-2 h-2 bg-gray-800 transform rotate-45"></div>
+            </div>
+          </div>
+        )}
+
         <div className="relative group">
           <button className="p-1.5 rounded-full hover:bg-gray-100 transition-all relative">
             <Bell className="text-gray-600" size={16} />

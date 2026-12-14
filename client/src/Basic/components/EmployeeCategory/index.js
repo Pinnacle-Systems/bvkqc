@@ -2,6 +2,7 @@ import React from "react";
 import {
   useGetEmployeeCategoryQuery,
   useGetEmployeeCategoryByIdQuery,
+  useLazyGetEmployeeCategoryByIdQuery,
   useAddEmployeeCategoryMutation,
   useUpdateEmployeeCategoryMutation,
   useDeleteEmployeeCategoryMutation,
@@ -14,6 +15,7 @@ import NameCodeMaster from "../CompactMaster/NameCodeMaster";
 const api = {
   useGetQuery: useGetEmployeeCategoryQuery,
   useGetByIdQuery: useGetEmployeeCategoryByIdQuery,
+  useLazyGetByIdQuery: useLazyGetEmployeeCategoryByIdQuery,
   useAddMutation: useAddEmployeeCategoryMutation,
   useUpdateMutation: useUpdateEmployeeCategoryMutation,
   useDeleteMutation: useDeleteEmployeeCategoryMutation,
@@ -33,6 +35,8 @@ export default function EmployeeCategory({ startNew = false, onClose = null, onS
       companyKey="currentBranchId"
       modalWidthClass="w-[620px]"
       api={api}
+      rowDelete
+      deleteMessage="Are you sure you want to delete this Employee Category Master?"
       startNew={startNew}
       onClose={onClose}
       onSaved={onSaved}

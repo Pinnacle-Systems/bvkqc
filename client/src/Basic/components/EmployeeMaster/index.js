@@ -382,13 +382,14 @@ export default function Form() {
       }
     };
 
-  const deleteData = async () => {
-    if (id) {
-      if (!window.confirm("Are you sure to delete...?")) {
+  // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
+  const deleteData = async (rowId = id) => {
+    if (rowId) {
+      if (!window.confirm("Are you sure you want to delete this Employee Master?")) {
         return;
       }
       try {
-        await removeData(id);
+        await removeData(rowId);
         setId("");
         dispatch({
           type: `EmployeeCategoryMaster/invalidateTags`,
@@ -594,6 +595,7 @@ export default function Form() {
               data={allData?.data}
               setReadOnly={setReadOnly}
               deleteData={deleteData}
+              onDelete={deleteData}
             />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

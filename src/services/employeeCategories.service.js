@@ -16,6 +16,22 @@ async function get(req) {
 }
 
 
+// Names of the employees (first few) in this category, for the "cannot delete" message.
+async function employeeNames(id) {
+    const employees = await prisma.employee.findMany({
+        where: { employeeCategoryId: parseInt(id) },
+        select: { name: true },
+        take: 5,
+    });
+    return employees.map((e) => e.name).filter(Boolean);
+}
+
+function inUseMessage(names, count) {
+    const list = names.join(", ");
+    const more = count > names.length ? ` and ${count - names.length} more` : "";
+    return `Cannot delete this Employee Category Master because it is currently associated with Employee: ${list}${more}.`;
+}
+
 async function getOne(id) {
     const childRecord = await prisma.employee.count({ where: { employeeCategoryId: parseInt(id) } });
     const data = await prisma.employeeCategory.findUnique({
@@ -24,7 +40,9 @@ async function getOne(id) {
         }
     })
     if (!data) return NoRecordFound("Employee Category");
-    return { statusCode: 0, data: {...data, ...{childRecord}} };
+    const childEmployees = childRecord > 0 ? await employeeNames(id) : undefined;
+    const childMessage = childRecord > 0 ? inUseMessage(childEmployees, childRecord) : undefined;
+    return { statusCode: 0, data: {...data, ...{childRecord, childMessage, childEmployees}} };
 }
 
 async function getSearch(req) {
@@ -101,6 +119,8 @@ async function update(id, body) {
 };
 
 async function remove(id) {
+    const inUse = await prisma.employee.count({ where: { employeeCategoryId: parseInt(id) } });
+    if (inUse > 0) return { statusCode: 1, message: inUseMessage(await employeeNames(id), inUse) };
     const data = await prisma.employeeCategory.delete({
         where: {
             id: parseInt(id)
