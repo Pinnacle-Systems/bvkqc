@@ -19,6 +19,7 @@ const CompactMasterFormModal = ({
   deleteData,
   readOnly,
   childRecord = 0,
+  widthClass = "w-[546px]",
   children,
 }) => {
   const openTabs = useSelector((state) => state?.openTabs);
@@ -65,7 +66,7 @@ const CompactMasterFormModal = ({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(0,0,0,0.5)] p-3">
-      <div className="relative bg-white rounded-lg shadow-xl w-[546px] max-w-full max-h-full overflow-auto px-6 pt-6 pb-6">
+      <div className={`relative bg-white rounded-lg shadow-xl ${widthClass} max-w-full max-h-full overflow-auto px-6 pt-6 pb-6`}>
         <button
           type="button"
           aria-label="Close"

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 
 import {
-  employees, states, defectCorrection,countries, cities,
+  employees, states, defectCorrection, countries, cities,
   departments, companies, branches, users, pages, roles, subscriptions, finYear,
   employeeCategories, pageGroup,
   party,
@@ -25,9 +25,9 @@ import {
   excessQty,
   email, orderImport,
   controlPanel,
-  TagType,LineMaster,sizeTable, allocation,aql,
+  TagType, LineMaster, sizeTable, allocation, aql,
   InchargeLineListMaster,
-  defect,operationMaster,saql,machine,defectGroup,machineOilLeakage
+  defect, operationMaster, saql, machine, menu, defectGroup, machineOilLeakage
 
 } from './src/routes/index.js';
 
@@ -73,12 +73,12 @@ BigInt.prototype['toJSON'] = function () {
 app.use("/employees", employees);
 app.use("/countries", countries);
 app.use("/states", states);
-app.use("/defectCorrection",defectCorrection)
+app.use("/defectCorrection", defectCorrection)
 app.use("/cities", cities);
 app.use("/departments", departments);
 app.use("/companies", companies);
 app.use("/branches", branches);
-app.use("/allocation",allocation);
+app.use("/allocation", allocation);
 app.use("/users", users);
 app.use("/pages", pages);
 app.use("/pageGroup", pageGroup);
@@ -89,30 +89,31 @@ app.use("/employeeCategories", employeeCategories);
 app.use("/partyCategories", partyCategories);
 app.use("/party", party);
 app.use('/project', project),
-app.use("/process", processMaster);
+  app.use("/process", processMaster);
 app.use("/taxTemplate", taxTemplate);
 app.use("/taxTerm", taxTerm);
 app.use("/termsAndCondition", termsAndCondition);
 app.use("/dispatched", dispatched);
 app.use("/order", order);
 app.use("/po", po);
-app.use("/stylesheet",styleSheetRoutes)
+app.use("/stylesheet", styleSheetRoutes)
 app.use("/email", email)
 app.use("/percentage", excessQty);
 app.use("/orderImport", orderImport);
 app.use("/controlPanel", controlPanel);
 app.use("/tagType", TagType);
 app.use("/lineMaster", LineMaster)
-app.use("/sizeTable",sizeTable)
-app.use("/aql",aql)
-app.use("/saql",saql)
+app.use("/sizeTable", sizeTable)
+app.use("/aql", aql)
+app.use("/saql", saql)
 
-app.use("/InchargeLineList", InchargeLineListMaster)  
-app.use('/defects',defect)
+app.use("/InchargeLineList", InchargeLineListMaster)
+app.use('/defects', defect)
 app.use('/defectGroup', defectGroup)
 app.use("/machine", machine)
+app.use("/menu", menu)
 app.use("/machineOilLeakage", machineOilLeakage)
-app.use('/operation',operationMaster)
+app.use('/operation', operationMaster)
 app.get("/retreiveFile/:fileName", (req, res) => {
   const { fileName } = req.params
   res.sendFile(__dirname + "/uploads/" + fileName);

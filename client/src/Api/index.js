@@ -13,6 +13,7 @@ export const ALLOCATION_API = "allocation"
 export const USERS_API = "users";
 export const PAGES_API = "pages";
 export const PAGES_GROUP_API = "pageGroup";
+export const MENU_API = "menu";
 export const ROLES_API = "roles";
 export const SUBSCRIPTION_API = "subscriptions";
 export const FIN_YEAR_API = "finYear";
