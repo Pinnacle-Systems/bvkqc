@@ -13,6 +13,7 @@ import { toast } from "react-toastify";
 import {
   TextInput,
   DropdownInput,
+  SearchableDropdown,
   TextArea,
   DateInput,
   DisabledInput,
@@ -36,6 +37,8 @@ import { useGetEmployeeCategoryQuery } from "../../../redux/services/EmployeeCat
 import { getCommonParams, viewBase64String } from "../../../Utils/helper";
 import SingleImageFileUploadComponent from "../SingleImageUploadComponent";
 import EmployeeLeavingForm from "./EmployeeLeavingForm";
+import EmployeeCategory from "../EmployeeCategory";
+import DepartmentMaster from "../DepartmentMaster";
 import { useGetDepartmentQuery } from "../../../redux/services/DepartmentMasterService";
 import { useDispatch } from "react-redux";
 import {
@@ -88,6 +91,8 @@ export default function Form() {
   const [bloodGroup, setBloodGroup] = useState("");
   const [department, setDepartment] = useState("");
   const [employeeCategory, setEmployeeCategory] = useState("");
+  const [categoryDialog, setCategoryDialog] = useState(false);
+  const [departmentDialog, setDepartmentDialog] = useState(false);
   const [branchId, setBranchId] = useState("");
   const [permanent, setPermanent] = useState("");
   const [active, setActive] = useState(true);
@@ -848,15 +853,17 @@ export default function Form() {
               <h3 className="font-medium text-gray-800 mb-2 text-sm">Official Details</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 <div>
-                  <DropdownInput
-                    ref={input3Ref}
+                  <SearchableDropdown
                     name="Employee Category"
+                    placeholder="Select Employee Category"
+                    addNewLabel="+ Add New Employee Category"
+                    onAddNew={() => setCategoryDialog(true)}
                     options={dropDownListObject(
-                      id
+                      (id
                         ? employeeCategoryList?.data
                         : employeeCategoryList?.data?.filter(
                             (item) => item.active
-                          ),
+                          )) || [],
                       "name",
                       "id"
                     )}
@@ -865,20 +872,20 @@ export default function Form() {
                     required={true}
                     readOnly={readOnly}
                     disabled={childRecord.current > 0}
-                    onKeyDown={(e) => handleKeyNext(e, null)}
                   />
                   {errors.employeeCategory && <span className="text-red-500 text-xs ml-1">{errors.employeeCategory}</span>}
                 </div>
 
                 <div>
-                  <DropdownInput
+                  <SearchableDropdown
                     name="Department"
+                    placeholder="Select Department"
+                    addNewLabel="+ Add New Department"
+                    onAddNew={() => setDepartmentDialog(true)}
                     options={dropDownListObject(
-                      id
+                      (id
                         ? departmentList?.data
-                        : departmentList?.data?.filter(
-                            (item) => item.active
-                          ),
+                        : departmentList?.data?.filter((item) => item.active)) || [],
                       "name",
                       "id"
                     )}
@@ -1105,6 +1112,32 @@ export default function Form() {
         onClose={() => setLeavingForm(false)}
       />
     </Modal>
+    {/* the real Employee Category master "Add New Employee Category" modal, opened on top of this form */}
+    {categoryDialog && (
+      <EmployeeCategory
+        startNew
+        onClose={() => setCategoryDialog(false)}
+        onSaved={(newCategoryId) => {
+          if (newCategoryId) {
+            setEmployeeCategory(newCategoryId);
+            setErrors((prev) => ({ ...prev, employeeCategory: "" }));
+          }
+        }}
+      />
+    )}
+    {/* the real Department master "Add New Department" modal, opened on top of this form */}
+    {departmentDialog && (
+      <DepartmentMaster
+        startNew
+        onClose={() => setDepartmentDialog(false)}
+        onSaved={(newDepartmentId) => {
+          if (newDepartmentId) {
+            setDepartment(newDepartmentId);
+            setErrors((prev) => ({ ...prev, department: "" }));
+          }
+        }}
+      />
+    )}
   </Modal>
 )}
     </div>

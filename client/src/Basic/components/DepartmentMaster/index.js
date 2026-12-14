@@ -20,7 +20,9 @@ const TABLE_COLUMNS = [
   { key: "active", header: "Status", width: 97, type: "status" },
 ];
 
-export default function Form() {
+// startNew / onClose / onSaved: optional, so other forms (Employee Master) can open this same
+// Add New Department modal. Without them this is the normal Department Master screen.
+export default function Form({ startNew = false, onClose = null, onSaved = null }) {
   const [readOnly, setReadOnly] = useState(false);
   const [id, setId] = useState("");
   const [name, setName] = useState("");
@@ -71,8 +73,8 @@ export default function Form() {
   }, [isSingleFetching, isSingleLoading, id, syncFormWithDb, singleData]);
 
   const data = {
-    name,
-    code,
+    name: name?.trim(),
+    code: code?.trim(),
     active,
     companyId: 1,
     id,
@@ -93,6 +95,7 @@ export default function Form() {
         toast.error(result?.message || "Operation failed");
         return false;
       }
+      if (text === "Added" && onSaved && result?.data?.id) onSaved(result.data.id);
       toast.success(text + " Successfully");
       return true;
     } catch (error) {
@@ -162,7 +165,14 @@ export default function Form() {
   const closeForm = () => {
     setForm(false);
     setId("");
+    if (onClose) onClose();
   };
+
+  // Embedded use: open the Add New Department modal as soon as the component mounts.
+  useEffect(() => {
+    if (startNew) onNew();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
 
   function onDataClick(id) {
     setId(id);
@@ -177,25 +187,29 @@ export default function Form() {
 
   return (
     <div onKeyDown={handleKeyDown} className="px-0">
-      <div className="w-full flex justify-between mb-2 my-2 bg-white mx-1 p-2 items-center">
-        <h1 className="text-[17px] font-bold text-gray-800">Department Master</h1>
-        <button
-          onClick={onNew}
-          className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
-        >
-          + Add New Department
-        </button>
-      </div>
-      <div className="w-full">
-        <CompactMasterTable
-          columns={TABLE_COLUMNS}
-          onDataClick={onDataClick}
-          data={allData?.data}
-          loading={isLoading || isFetching}
-          setReadOnly={setReadOnly}
-          deleteData={deleteData}
-        />
-      </div>
+      {!startNew && (
+        <div className="w-full flex justify-between mb-2 my-2 bg-white mx-1 p-2 items-center">
+          <h1 className="text-[17px] font-bold text-gray-800">Department Master</h1>
+          <button
+            onClick={onNew}
+            className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
+          >
+            + Add New Department
+          </button>
+        </div>
+      )}
+      {!startNew && (
+        <div className="w-full">
+          <CompactMasterTable
+            columns={TABLE_COLUMNS}
+            onDataClick={onDataClick}
+            data={allData?.data}
+            loading={isLoading || isFetching}
+            setReadOnly={setReadOnly}
+            deleteData={deleteData}
+          />
+        </div>
+      )}
       {form && (
         <CompactMasterFormModal
           title={modalTitle}

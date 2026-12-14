@@ -23,8 +23,38 @@ const TABLE_COLUMNS = [
  *   api      RTK Query hooks: { useGetQuery, useGetByIdQuery, useAddMutation,
  *            useUpdateMutation, useDeleteMutation }
  *   headerExtra  optional node rendered left of the "+ Add New ..." button
+ *   nameLabel    optional label of the name field in the modal (default "Name"),
+ *                e.g. "Currency Name"
+ *   showCode     set false for masters that have no code (default true): hides the Code
+ *                column and field and does not require a code
+ *   codeRequired   set false when the code is optional (default true)
+ *   showCodeColumn set false to keep the code field in the modal but not in the list (default true)
+ *   nameHeader     list column title of the name (default "Name")
+ *   companyKey     secure-storage key (after the session id) read into companyId, default
+ *                  "userCompanyId"; e.g. "currentBranchId" for branch-based masters
+ *   modalWidthClass  optional width class of the modal (default: the shared compact width), for
+ *                    masters whose long title would wrap the header buttons
+ *   startNew / onClose / onSaved
+ *                let another form reuse the Add New modal: startNew opens it straight away
+ *                and hides the list page, onClose runs when the modal closes, onSaved(id)
+ *                runs after a record is added
  */
-export default function NameCodeMaster({ title, entity, api, headerExtra = null }) {
+export default function NameCodeMaster({
+  title,
+  entity,
+  api,
+  headerExtra = null,
+  nameLabel = "Name",
+  showCode = true,
+  codeRequired = true,
+  showCodeColumn = true,
+  nameHeader = "Name",
+  companyKey = "userCompanyId",
+  modalWidthClass,
+  startNew = false,
+  onClose = null,
+  onSaved = null,
+}) {
   const [form, setForm] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
   const [id, setId] = useState("");
@@ -35,7 +65,7 @@ export default function NameCodeMaster({ title, entity, api, headerExtra = null 
 
   const params = {
     companyId: secureLocalStorage.getItem(
-      sessionStorage.getItem("sessionId") + "userCompanyId"
+      sessionStorage.getItem("sessionId") + companyKey
     ),
   };
 
@@ -97,7 +127,14 @@ export default function NameCodeMaster({ title, entity, api, headerExtra = null 
   const closeForm = () => {
     setForm(false);
     setId("");
+    if (onClose) onClose();
   };
+
+  // Embedded use: open the Add New modal as soon as the component mounts.
+  useEffect(() => {
+    if (startNew) onNew();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
 
   // Returns true only when the server accepted the record.
   const submit = async (callback, text) => {
@@ -108,6 +145,7 @@ export default function NameCodeMaster({ title, entity, api, headerExtra = null 
         return false;
       }
       toast.success(`${text} Successfully`);
+      if (text === "Added" && onSaved) onSaved(result?.data?.id);
       return true;
     } catch (error) {
       console.error("Error:", error);
@@ -117,7 +155,7 @@ export default function NameCodeMaster({ title, entity, api, headerExtra = null 
   };
 
   const saveData = async (exitAfterSave = false) => {
-    if (!data.name || !data.code) {
+    if (!data.name || (showCode && codeRequired && !data.code)) {
       toast.error("Please fill all required fields...!");
       return;
     }
@@ -166,6 +204,10 @@ export default function NameCodeMaster({ title, entity, api, headerExtra = null 
     setForm(true);
   };
 
+  const tableColumns = TABLE_COLUMNS.filter(
+    (col) => col.key !== "code" || (showCode && showCodeColumn)
+  ).map((col) => (col.key === "name" ? { ...col, header: nameHeader } : col));
+
   const modalTitle = !id
     ? `Add New ${entity}`
     : readOnly
@@ -174,33 +216,38 @@ export default function NameCodeMaster({ title, entity, api, headerExtra = null 
 
   return (
     <div onKeyDown={handleKeyDown} className="px-0">
-      <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
-        <h1 className="text-[17px] font-bold text-gray-800">{title}</h1>
-        <div className="flex items-center gap-2">
-          {headerExtra}
-          <button
-            onClick={onNew}
-            className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
-          >
-            + Add New {entity}
-          </button>
-        </div>
-      </div>
+      {!startNew && (
+        <>
+          <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
+            <h1 className="text-[17px] font-bold text-gray-800">{title}</h1>
+            <div className="flex items-center gap-2">
+              {headerExtra}
+              <button
+                onClick={onNew}
+                className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
+              >
+                + Add New {entity}
+              </button>
+            </div>
+          </div>
 
-      <div className="w-full">
-        <CompactMasterTable
-          columns={TABLE_COLUMNS}
-          onDataClick={onDataClick}
-          data={allData?.data}
-          loading={isLoading || isFetching}
-          setReadOnly={setReadOnly}
-          deleteData={deleteData}
-        />
-      </div>
+          <div className="w-full">
+            <CompactMasterTable
+              columns={tableColumns}
+              onDataClick={onDataClick}
+              data={allData?.data}
+              loading={isLoading || isFetching}
+              setReadOnly={setReadOnly}
+              deleteData={deleteData}
+            />
+          </div>
+        </>
+      )}
 
       {form && (
         <CompactMasterFormModal
           title={modalTitle}
+          widthClass={modalWidthClass}
           onClose={closeForm}
           onSaveAndClose={() => saveData(true)}
           onSaveAndNew={() => saveData(false)}
@@ -210,9 +257,9 @@ export default function NameCodeMaster({ title, entity, api, headerExtra = null 
           childRecord={childRecord.current}
         >
           <div className="[&_label]:font-semibold [&_label]:text-gray-800">
-            <div className="grid grid-cols-1 sm:grid-cols-[1.85fr_1fr] gap-x-5">
+            <div className={`grid grid-cols-1 gap-x-5 ${showCode ? "sm:grid-cols-[1.85fr_1fr]" : ""}`}>
               <TextInput
-                name="Name"
+                name={nameLabel}
                 type="text"
                 value={name}
                 setValue={setName}
@@ -220,15 +267,17 @@ export default function NameCodeMaster({ title, entity, api, headerExtra = null 
                 readOnly={readOnly}
                 disabled={childRecord.current > 0}
               />
-              <TextInput
-                name="Code"
-                type="text"
-                value={code}
-                setValue={setCode}
-                required={true}
-                readOnly={readOnly}
-                disabled={childRecord.current > 0}
-              />
+              {showCode && (
+                <TextInput
+                  name="Code"
+                  type="text"
+                  value={code}
+                  setValue={setCode}
+                  required={codeRequired}
+                  readOnly={readOnly}
+                  disabled={childRecord.current > 0}
+                />
+              )}
             </div>
             <div>
               <label className="block text-xs mb-1.5">

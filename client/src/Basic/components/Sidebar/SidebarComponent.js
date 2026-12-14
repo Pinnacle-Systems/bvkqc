@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import secureLocalStorage from "react-secure-storage";
 import { push } from "../../../redux/features/opentabs";
-import { LayoutGrid, Search } from "lucide-react";
+import { Building2, BriefcaseBusiness, Coins, LayoutGrid, Search } from "lucide-react";
 import country from "./images/flag.png";
 import employee from "./images/employee.png";
 import state from "./images/map.png";
@@ -28,7 +28,7 @@ const ICON_MAP = {
   "BUYER MASTER": party,
   "DEPARTMENT MASTER": layers,
   "EMPLOYEE MASTER": employee,
-  "DESIGNATION MASTER": empcategory,
+  "EMPLOYEE CATEGORY MASTER": empcategory,
   "LINE MASTER": Line,
   "MACHINE MASTER": machine,
   "DEFECT CORRECTION": corrected,
@@ -40,9 +40,16 @@ const ICON_MAP = {
   "7POINT REPORT": seven,
 };
 
+// Pages that have no image file get a lucide icon (same 40px tile as the image icons).
+const LUCIDE_ICON_MAP = {
+  "CURRENCY MASTER": { Icon: Coins, color: "text-amber-500" },
+  "BRANCH TYPE": { Icon: Building2, color: "text-indigo-500" },
+  "DESIGNATION MASTER": { Icon: BriefcaseBusiness, color: "text-teal-600" },
+};
+
 // Display-label overrides only (keeps the current tile text); every other label comes from Page.name.
 const LABEL_OVERRIDES = {
-  "BUYER MASTER": "Customer / Supplier",
+  "BUYER MASTER": "Customer / Supplier Master",
   "OPERATION MASTER": "Process / Operation",
 };
 
@@ -61,6 +68,15 @@ const getLabel = (page) => {
 const MenuIcon = ({ name, label }) => {
   const [broken, setBroken] = useState(false);
   const src = ICON_MAP[name];
+  const lucide = LUCIDE_ICON_MAP[name];
+  if (!src && lucide) {
+    const { Icon, color } = lucide;
+    return (
+      <div className={`w-10 h-10 flex items-center justify-center p-0.5 bg-white rounded border border-gray-200 shadow-sm ${color}`}>
+        <Icon size={22} strokeWidth={1.75} />
+      </div>
+    );
+  }
   if (!src || broken) {
     return (
       <div className="w-10 h-10 flex items-center justify-center p-0.5 bg-white rounded border border-gray-200 shadow-sm text-gray-400">

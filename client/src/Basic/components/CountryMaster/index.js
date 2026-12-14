@@ -6,6 +6,7 @@ import {
   useDeleteCountryMutation,
   useGetCountriesQuery,
   useGetCountryByIdQuery,
+  useLazyGetCountryByIdQuery,
   useUpdateCountryMutation,
 } from "../../../redux/services/CountryMasterService";
 import { TextInput, Modal, ToggleButton } from "../../../Inputs";
@@ -21,7 +22,13 @@ const TABLE_COLUMNS = [
 
 const PARTIAL_SAVE_KEY = "partialCountrySaves";
 
-export default function Form() {
+/**
+ * Country Master page. Optional props let other forms (State Master) reuse its "Add New Country" modal:
+ *   startNew  open straight into the Add New Country modal and hide the list page
+ *   onClose   called when that modal closes (any way)
+ *   onSaved   called with the new country's id after a country is added
+ */
+export default function Form({ startNew = false, onClose = null, onSaved = null }) {
   const [form, setForm] = useState(false);
   const [partialReportOpen, setPartialReportOpen] = useState(false);
   const [partialSaves, setPartialSaves] = useState([]);
@@ -67,6 +74,7 @@ export default function Form() {
   const [addData] = useAddCountryMutation();
   const [updateData] = useUpdateCountryMutation();
   const [removeData] = useDeleteCountryMutation();
+  const [fetchCountryById] = useLazyGetCountryByIdQuery();
 
   // Partial-save button is not exposed in the form UI (it was already commented out before).
   // eslint-disable-next-line no-unused-vars
@@ -141,15 +149,21 @@ export default function Form() {
   };
 
   const validateData = (data) => {
-    if (data.name && data.code) {
+    if (data.name?.trim() && data.code?.trim()) {
       return true;
     }
     return false;
   };
 
+  // Returns true only when the server accepted the record.
   const handleSubmitCustom = async (callback, data, text) => {
     try {
-      await callback(data).unwrap();
+      const result = await callback(data).unwrap();
+      if (result?.statusCode === 1) {
+        toast.error(result?.message || "Operation failed");
+        return false;
+      }
+      if (text === "Added" && onSaved && result?.data?.id) onSaved(result.data.id);
       onNew();
 
       if (partialId) {
@@ -158,31 +172,33 @@ export default function Form() {
       }
 
       toast.success(`${text} Successfully`);
+      return true;
     } catch (error) {
       console.error("Error:", error);
       toast.error("Operation failed");
+      return false;
     }
   };
 
   const saveData = async (exitAfterSave = false) => {
     console.log(data, "data")
-    // if (!validateData(data)) {
-    //   toast.error("Please fill all required fields...!");
-    //   return;
-    // }
+    if (!validateData(data)) {
+      toast.error("Please fill all required fields...!");
+      return;
+    }
     if (!window.confirm("Are you sure save the details ...?")) return;
 
     try {
-      if (id) {
-        await handleSubmitCustom(updateData, data, "Updated");
-      } else {
-        await handleSubmitCustom(addData, data, "Added");
-      }
+      const saved = id
+        ? await handleSubmitCustom(updateData, data, "Updated")
+        : await handleSubmitCustom(addData, data, "Added");
+      if (!saved) return; // keep the form open so nothing typed is lost
       if (!exitAfterSave) {
         onNew();
       } else {
         setForm(false);
         setId("");
+        if (onClose) onClose();
       }
     } catch (error) {
       console.error("Save failed:", error);
@@ -210,6 +226,35 @@ export default function Form() {
       toast.success("Deleted Successfully");
       setForm(false);
       setId("");
+    } catch (error) {
+      toast.error("Something went wrong");
+      console.error("Delete error:", error);
+    }
+  };
+
+  // Delete icon in the list: confirm right away, without opening the View Country popup.
+  const deleteRow = async (rowId) => {
+    if (!rowId) return;
+
+    try {
+      const res = await fetchCountryById(rowId).unwrap();
+      if (res?.data?.childRecord > 0) {
+        toast.error("Cannot delete - child records exist");
+        return;
+      }
+    } catch (error) {
+      console.error("Child record check failed:", error);
+    }
+
+    if (!window.confirm("Are you sure to delete...?")) return;
+
+    try {
+      const deldata = await removeData(rowId).unwrap();
+      if (deldata?.statusCode === 1) {
+        toast.error(deldata?.message);
+        return;
+      }
+      toast.success("Deleted Successfully");
     } catch (error) {
       toast.error("Something went wrong");
       console.error("Delete error:", error);
@@ -322,7 +367,14 @@ export default function Form() {
     setErrors({});
     setId("");
     setPartialId(null);
+    if (onClose) onClose();
   };
+
+  // Embedded use: open the Add New Country modal as soon as the component mounts.
+  useEffect(() => {
+    if (startNew) onNew();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
 
   const modalTitle = !id
     ? "Add New Country"
@@ -332,6 +384,7 @@ export default function Form() {
 
   return (
     <div onKeyDown={handleKeyDown} className="px-0">
+      {!startNew && (
       <div className="w-full flex justify-between mb-2 my-2 bg-white mx-1 p-2 items-center">
         <h1 className="text-[17px] font-bold text-gray-800">Country Master</h1>
         <div className="flex items-center">
@@ -354,7 +407,9 @@ export default function Form() {
           </button>
         </div>
       </div>
+      )}
       <div className="w-full flex items-start">
+        {!startNew && (
         <div className="w-full">
           <CompactMasterTable
             columns={TABLE_COLUMNS}
@@ -366,8 +421,10 @@ export default function Form() {
             loading={isLoading || isFetching}
             setReadOnly={setReadOnly}
             deleteData={deleteData}
+            onDelete={deleteRow}
           />
         </div>
+        )}
 
         {form && (
           <CompactMasterFormModal

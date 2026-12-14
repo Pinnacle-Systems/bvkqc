@@ -18,6 +18,7 @@ export { default as subscriptionMasterApi } from "./SubscriptionService";
 export { default as companyMasterApi } from "./CompanyMasterService";
 export { default as pageGroupMasterApi } from "./PageGroupMasterServices";
 export { default as menuApi } from "./MenuServices";
+export { default as branchTypeApi } from "./BranchTypeServices";
 export { default as productBrandMasterApi } from "./ProductBrandService";
 export { default as productCategoryMasterApi } from "./ProductCategoryServices";
 export { default as productSubCategoryMasterApi } from "./ProductSubCategoryServices";

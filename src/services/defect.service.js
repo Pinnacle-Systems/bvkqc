@@ -61,11 +61,18 @@ async function getSearch(req) {
 }
 
 // Shared checks for create / update. Returns an error message, or null when valid.
-async function validate({ cleanName, cleanCode, groupId }) {
+// A defect name must also be unique.
+async function validate({ cleanName, cleanCode, groupId, exceptId, checkName = true }) {
     if (!cleanName || !cleanCode) return "Name and Code are required";
     if (groupId === undefined) return "Defect Group is required";
     const group = await prisma.defectGroup.findUnique({ where: { id: groupId } });
     if (!group) return "Defect Group Record Not Found";
+    if (checkName) {
+        const duplicate = await prisma.defect.findFirst({
+            where: { name: cleanName, ...(exceptId ? { id: { not: parseInt(exceptId) } } : {}) },
+        });
+        if (duplicate) return "Defect name already exists";
+    }
     return null;
 }
 
@@ -104,7 +111,8 @@ async function update(id, body) {
     })
     if (!dataFound) return NoRecordFound("Defect");
 
-    const error = await validate({ cleanName, cleanCode, groupId });
+    // the duplicate-name check only applies when the name is being changed
+    const error = await validate({ cleanName, cleanCode, groupId, exceptId: id, checkName: cleanName !== dataFound.name });
     if (error) return fail(error);
 
     const data = await prisma.defect.update({

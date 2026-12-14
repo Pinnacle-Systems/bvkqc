@@ -254,3 +254,10 @@ export const  MultiSelectPartytype = [
     { name: "STANDARD USERS", value: 1 },
     { name: "MANUFACTURE", value: 2}
 ]
+
+// Item Type options for the Buyer Master (Customer / Supplier) form
+export const materialTypesForParties = [
+    { label: "GENERAL", value: "GENERAL" },
+    { label: "ACCESSORY", value: "ACCESSORY" },
+    { label: "FABRIC", value: "FABRIC" },
+]

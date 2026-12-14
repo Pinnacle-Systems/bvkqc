@@ -24,7 +24,10 @@ const TABLE_COLUMNS = [
 
 const PARTIAL_SAVE_KEY = "partialDefectSaves";
 
-export default function Form() {
+// startNew / onClose / onSaved: optional, so other forms (Defect Correction Master) can open this same
+// Add New Defect modal (same fields, validation and save as here). Without them this is the normal
+// Defect Master screen.
+export default function Form({ startNew = false, onClose = null, onSaved = null }) {
   const [form, setForm] = useState(false);
   const [partialReportOpen, setPartialReportOpen] = useState(false);
   const [partialSaves, setPartialSaves] = useState([]);
@@ -172,6 +175,7 @@ export default function Form() {
         toast.error(result?.message || "Operation failed");
         return false;
       }
+      if (text === "Added" && onSaved && result?.data?.id) onSaved(result.data.id);
       onNew();
 
       if (partialId) {
@@ -206,6 +210,7 @@ export default function Form() {
       } else {
         setForm(false);
         setId("");
+        if (onClose) onClose();
       }
     } catch (error) {
       console.error("Save failed:", error);
@@ -348,7 +353,14 @@ export default function Form() {
     setErrors({});
     setId("");
     setPartialId(null);
+    if (onClose) onClose();
   };
+
+  // Embedded use: open the Add New Defect modal as soon as the component mounts.
+  useEffect(() => {
+    if (startNew) onNew();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
 
   const modalTitle = !id
     ? "Add New Defect"
@@ -358,6 +370,7 @@ export default function Form() {
 
   return (
     <div onKeyDown={handleKeyDown} className="px-0">
+      {!startNew && (
       <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
         <h1 className="text-[17px] font-bold text-gray-800">Defect Master</h1>
         <div className="flex items-center">
@@ -380,6 +393,8 @@ export default function Form() {
           </button>
         </div>
       </div>
+      )}
+      {!startNew && (
       <div className="w-full">
         <CompactMasterTable
           columns={TABLE_COLUMNS}
@@ -390,6 +405,7 @@ export default function Form() {
           deleteData={deleteData}
         />
       </div>
+      )}
 
       {form && (
         <CompactMasterFormModal

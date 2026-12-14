@@ -88,9 +88,10 @@ async function getSearch(req) {
 
 async function create(body) {
     const { name, code, state } = await body
+    if (!String(code ?? "").trim()) return { statusCode: 1, message: "City code is required" };
     const data = await prisma.city.create({
         data: {
-            name, code,
+            name, code: String(code).trim(),
             state: {
                 connect: { id: parseInt(state) }
             }
@@ -107,13 +108,14 @@ async function update(id, body) {
         },
     })
     if (!dataFound) return NoRecordFound("City");
+    if (!String(code ?? "").trim()) return { statusCode: 1, message: "City code is required" };
     const data = await prisma.city.update({
         where: {
             id: parseInt(id),
         },
         data:
         {
-            name, code, active,
+            name, code: String(code).trim(), active,
             state: {
                 connect: { id: parseInt(state) }
             }

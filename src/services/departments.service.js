@@ -49,8 +49,25 @@ async function getSearch(req) {
     return { statusCode: 0, data: data };
 }
 
+// Name and code must each be unique (case-insensitive under MySQL's default collation).
+async function findDuplicate(name, code, exceptId) {
+    const notSelf = exceptId ? { id: { not: parseInt(exceptId) } } : {};
+    if (name?.trim()) {
+        const found = await prisma.department.findFirst({ where: { name: name.trim(), ...notSelf } });
+        if (found) return "Department name already exists";
+    }
+    if (code?.trim()) {
+        const found = await prisma.department.findFirst({ where: { code: code.trim(), ...notSelf } });
+        if (found) return "Department code already exists";
+    }
+    return null;
+}
+
 async function create(body) {
     const { name, code, companyId,active } = await body
+    if (!name?.trim()) return { statusCode: 1, message: "Department name is required" };
+    const duplicate = await findDuplicate(name, code);
+    if (duplicate) return { statusCode: 1, message: duplicate };
     const data = await prisma.department.create(
         {
             data: {
@@ -71,6 +88,8 @@ async function update(id, body) {
         }
     })
     if (!dataFound) return NoRecordFound("Department");
+    const duplicate = await findDuplicate(name, code, id);
+    if (duplicate) return { statusCode: 1, message: duplicate };
     const data = await prisma.department.update({
         where: {
             id: parseInt(id),

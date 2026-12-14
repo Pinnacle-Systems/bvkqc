@@ -7,11 +7,12 @@ import {   useGetdefectCorrectionQuery,
   useDeletedefectCorrectionMutation,} from "../../../redux/services/DefectCorrectionMasterService";
   import { useGetDefectQuery } from "../../../redux/services/DefectMasterService";
 import { toast } from "react-toastify";
-import { TextInput, DropdownInput, ToggleButton, Modal } from "../../../Inputs";
+import { TextInput, SearchableDropdown, ToggleButton, Modal } from "../../../Inputs";
 import { dropDownListObject } from '../../../Utils/contructObject';
 import { useDispatch } from "react-redux";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
+import DefectMaster from "../DefectMaster";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -31,6 +32,7 @@ export default function Form() {
   const [name, setName] = useState("");
   const [active, setActive] = useState(true);
   const [defect, setDefect] = useState("");
+  const [defectDialog, setDefectDialog] = useState(false);
 
   const childRecord = useRef(0);
   const dispatch = useDispatch();
@@ -54,7 +56,7 @@ export default function Form() {
   };
 
   // API Queries
-  const { data: defectList, isLoading: isDefectLoading } = useGetDefectQuery({ params });
+  const { data: defectList } = useGetDefectQuery({ params });
   const { data: allData, isLoading, isFetching } = useGetdefectCorrectionQuery({ params, searchParams: "" });
   const { data: singleData, isFetching: isSingleFetching } = useGetdefectCorrectionByIdQuery(id, { skip: !id });
 
@@ -398,10 +400,13 @@ export default function Form() {
                   readOnly={readOnly}
                   disabled={childRecord.current > 0}
                 />
-                <DropdownInput
+                <SearchableDropdown
                   name="Defect"
+                  placeholder="Select Defect"
+                  addNewLabel="+ Add New Defect"
+                  onAddNew={() => setDefectDialog(true)}
                   options={dropDownListObject(
-                    id ? defectList?.data : defectList?.data?.filter(item => item.active),
+                    (id ? defectList?.data : defectList?.data?.filter(item => item.active)) || [],
                     "name",
                     "id"
                   )}
@@ -410,7 +415,6 @@ export default function Form() {
                   required={true}
                   readOnly={readOnly}
                   disabled={childRecord.current > 0}
-                  loading={isDefectLoading}
                 />
               </div>
               <div>
@@ -427,6 +431,16 @@ export default function Form() {
               </div>
             </div>
           </CompactMasterFormModal>
+        )}
+        {/* the real Defect master "Add New Defect" modal, opened on top of this one */}
+        {defectDialog && (
+          <DefectMaster
+            startNew
+            onClose={() => setDefectDialog(false)}
+            onSaved={(newDefectId) => {
+              if (newDefectId) setDefect(newDefectId);
+            }}
+          />
         )}
       </div>
 

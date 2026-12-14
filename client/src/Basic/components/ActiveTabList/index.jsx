@@ -22,11 +22,19 @@ import {
   LineMaster, OrderImport, Allocation, Aql, SevenPointReport,
   DefectMaster, DefectCorrectionmaster, DefectGroupMaster,
   InchargeLineListMaster,
-  OperationMaster
+  OperationMaster,
+  BranchTypeMaster,
+  EmployeeCategory
 
 } from "../../components";
 import useOutsideClick from "../../../CustomHooks/handleOutsideClick";
 import secureLocalStorage from "react-secure-storage";
+
+// Display-only tab names. The page name stays the key for routing, permissions and saved tabs.
+const TAB_LABELS = {
+  "BUYER MASTER": "CUSTOMER / SUPPLIER MASTER",
+};
+const tabLabel = (name) => TAB_LABELS[name] || name;
 
 const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
   const openTabs = useSelector((state) => state.openTabs);
@@ -72,7 +80,9 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
     "AQL": <Aql />,
     "7POINT REPORT": <SevenPointReport />,
     "INCHARGE LINE LIST MASTER": <InchargeLineListMaster />,
-    "OPERATION MASTER": <OperationMaster />
+    "OPERATION MASTER": <OperationMaster />,
+    "BRANCH TYPE": <BranchTypeMaster />,
+    "EMPLOYEE CATEGORY MASTER": <EmployeeCategory />
 
 
 
@@ -107,7 +117,7 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
                   className={`pl-2 pr-1 py-0 text-[10px] leading-4 font-medium whitespace-nowrap ${tab.active ? "text-white" : "text-gray-600"
                     }`}
                 >
-                  {tab.name}
+                  {tabLabel(tab.name)}
                 </button>
                 <button
                   className="pr-1.5 pl-0.5 py-0 flex items-center rounded-r-full hover:opacity-70"
@@ -176,7 +186,7 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
                       setShowHidden(false);
                     }}
                   >
-                    {tab.name}
+                    {tabLabel(tab.name)}
                   </button>
                   <button
                     className="ml-1 p-0.5 rounded hover:bg-gray-200"
