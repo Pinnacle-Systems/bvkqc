@@ -1,7 +1,18 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { MACHINE_API } from "../../Api";
+import machineOilLeakageApi from "./MachineOilLeakageService";
 
 const BASE_URL = process.env.REACT_APP_SERVER_URL;
+
+// The oil leakage sheet lists every machine, so refresh it whenever a machine changes.
+const refreshOilLeakage = async (_arg, { dispatch, queryFulfilled }) => {
+  try {
+    await queryFulfilled;
+    dispatch(machineOilLeakageApi.util.invalidateTags(["MachineOilLeakage"]));
+  } catch {
+    // The mutation failed; nothing to refresh.
+  }
+};
 
 const machineMasterApi = createApi({
   reducerPath: "machineMaster",
@@ -55,6 +66,7 @@ const machineMasterApi = createApi({
         },
       }),
       invalidatesTags: ["Machine"],
+      onQueryStarted: refreshOilLeakage,
     }),
     updateMachine: builder.mutation({
       query: (payload) => {
@@ -66,6 +78,7 @@ const machineMasterApi = createApi({
         };
       },
       invalidatesTags: ["Machine"],
+      onQueryStarted: refreshOilLeakage,
     }),
     deleteMachine: builder.mutation({
       query: (id) => ({
@@ -73,6 +86,7 @@ const machineMasterApi = createApi({
         method: "DELETE",
       }),
       invalidatesTags: ["Machine"],
+      onQueryStarted: refreshOilLeakage,
     }),
   }),
 });

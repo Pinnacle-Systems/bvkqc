@@ -14,12 +14,13 @@ import {
   SizeMaster,
   LocationMaster,
   MachineMaster,
+  MachineOilLeakage,
   PageGroupMaster,
   CompanyMaster,
   Dashboard,
   Role,
-  LineMaster,OrderImport,Allocation,Aql,SevenPointReport,
-  DefectMaster,DefectCorrectionmaster,
+  LineMaster, OrderImport, Allocation, Aql, SevenPointReport,
+  DefectMaster, DefectCorrectionmaster, DefectGroupMaster,
   InchargeLineListMaster,
   OperationMaster
 
@@ -39,12 +40,14 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
 
   const tabs = {
     "PAGE MASTER": <PageMaster />,
-    "DEFECT MASTER" : <DefectMaster />,
+    "DEFECT GROUP MASTER": <DefectGroupMaster />,
+    "DEFECT MASTER": <DefectMaster />,
     "DEFECT CORRECTION": <DefectCorrectionmaster />,
     "COMPANY MASTER": <CompanyMaster />,
     "PAGE GROUP MASTER": <PageGroupMaster />,
     "COUNTRY MASTER": <CountryMaster />,
     "MACHINE MASTER": <MachineMaster />,
+    "MACHINE OIL LEAKAGE REPORT": <MachineOilLeakage />,
     "STATE MASTER": <StateMaster />,
     "CITY MASTER": <CityMaster />,
     "DEPARTMENT MASTER": <DepartmentMaster />,
@@ -65,11 +68,11 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
     "DASHBOARD": <Dashboard />,
     "LINE MASTER": <LineMaster />,
     "ORDER IMPORT": <OrderImport />,
-    "ALLOCATION" : <Allocation />,
-    "AQL" : <Aql />,
-    "7POINT REPORT" : <SevenPointReport/>,
-    "INCHARGE LINE LIST MASTER" :  <InchargeLineListMaster/>,
-    "OPERATION MASTER" :<OperationMaster />
+    "ALLOCATION": <Allocation />,
+    "AQL": <Aql />,
+    "7POINT REPORT": <SevenPointReport />,
+    "INCHARGE LINE LIST MASTER": <InchargeLineListMaster />,
+    "OPERATION MASTER": <OperationMaster />
 
 
 
@@ -95,8 +98,8 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
               <div
                 key={index}
                 className={`flex items-center flex-shrink-0 rounded-full border border-gray-500 transition-all ${tab.active
-                    ? "bg-gray-500 text-white"
-                    : "bg-transparent text-gray-600 hover:bg-gray-200"
+                  ? "bg-gray-500 text-white"
+                  : "bg-transparent text-gray-600 hover:bg-gray-200"
                   }`}
               >
                 <button
@@ -162,8 +165,8 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
                 <div
                   key={tab.name}
                   className={`flex justify-between items-center px-2 py-1 text-xs ${tab.active
-                      ? "bg-indigo-50 text-indigo-700"
-                      : "text-gray-700 hover:bg-gray-100"
+                    ? "bg-indigo-50 text-indigo-700"
+                    : "text-gray-700 hover:bg-gray-100"
                     }`}
                 >
                   <button

@@ -1,6 +1,6 @@
 import React from "react";
 import { useSelector } from "react-redux";
-import toast from "react-hot-toast";
+import { toast } from "react-toastify";
 import secureLocalStorage from "react-secure-storage";
 import { Check, X } from "lucide-react";
 import { useGetPagePermissionsByIdQuery } from "../../../redux/services/PageMasterService";

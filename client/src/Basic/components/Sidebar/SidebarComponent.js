@@ -26,7 +26,7 @@ const MASTER_SECTIONS = [
   { name: "Location & Geography Master", pages: ["COUNTRY MASTER", "STATE MASTER", "CITY MASTER"] },
   { name: "Business & Parties Master", pages: ["BUYER MASTER", "PARTY MASTER"] },
   { name: "People Management Master", pages: ["DEPARTMENT MASTER", "EMPLOYEE MASTER", "DESIGNATION MASTER"] },
-  { name: "Management Master", pages: ["LINE MASTER", "MACHINE MASTER", "DEFECT CORRECTION", "OPERATION MASTER", "DEFECT MASTER"] },
+  { name: "Management Master", pages: ["LINE MASTER", "MACHINE MASTER", "DEFECT CORRECTION", "OPERATION MASTER", "DEFECT GROUP MASTER", "DEFECT MASTER"] },
 ];
 // Display-label overrides only; page names stay the same.
 const LABEL_OVERRIDES = {
@@ -91,6 +91,13 @@ const SidebarComponent = ({
       <img
         src={country}
         alt="country"
+        className="w-10 h-10 object-contain p-0.5 bg-white rounded border border-gray-200 shadow-sm"
+      />
+    ),
+    "DEFECT GROUP MASTER": (
+      <img
+        src={layers}
+        alt="Defect Group"
         className="w-10 h-10 object-contain p-0.5 bg-white rounded border border-gray-200 shadow-sm"
       />
     ),
@@ -189,6 +196,13 @@ const SidebarComponent = ({
       <img
         src={machine}
         alt="Machine"
+        className="w-10 h-10 object-contain p-0.5 bg-white rounded border border-gray-200 shadow-sm"
+      />
+    ),
+    "MACHINE OIL LEAKAGE": (
+      <img
+        src={machine}
+        alt="Machine Oil Leakage"
         className="w-10 h-10 object-contain p-0.5 bg-white rounded border border-gray-200 shadow-sm"
       />
     ),

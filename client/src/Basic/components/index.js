@@ -5,6 +5,7 @@ export { default as BranchAndFinyearForm } from "./BranchAndFinyear"
 export { default as LogoutConfirm } from "./LogoutConfirm"
 export { default as CompanyMaster } from "./CompanyMaster";
 export { default as DefectMaster} from "./DefectMaster";
+export { default as DefectGroupMaster } from "./DefectGroupMaster";
 export { default as DefectCorrectionmaster} from "./DefectCorrectionmaster"
 export {default as LineMaster} from "./Linemaster"
 export { default as StateMaster } from "./StateMaster";
@@ -36,6 +37,7 @@ export { default as Sidebar } from "./Sidebar";
 export {default as HomePage} from "./Dashboard"
 export { default as LocationMaster } from "./LocationMaster";
 export { default as MachineMaster } from "./MachineMaster";
+export { default as MachineOilLeakage } from "./MachineOilLeakage";
 export { default as GridTable } from "./GridTable";
 export { default as Role } from "./RoleMaster";
 export {default as Allocation} from "./Allocation";

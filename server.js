@@ -27,7 +27,7 @@ import {
   controlPanel,
   TagType,LineMaster,sizeTable, allocation,aql,
   InchargeLineListMaster,
-  defect,operationMaster,saql,machine
+  defect,operationMaster,saql,machine,defectGroup,machineOilLeakage
 
 } from './src/routes/index.js';
 
@@ -109,7 +109,9 @@ app.use("/saql",saql)
 
 app.use("/InchargeLineList", InchargeLineListMaster)  
 app.use('/defects',defect)
+app.use('/defectGroup', defectGroup)
 app.use("/machine", machine)
+app.use("/machineOilLeakage", machineOilLeakage)
 app.use('/operation',operationMaster)
 app.get("/retreiveFile/:fileName", (req, res) => {
   const { fileName } = req.params

@@ -13,6 +13,9 @@ function handleError(res, error) {
         if (error.code === 'P2025') {
             return res.json({ statusCode: 1, message: `Record Not Found` });
         }
+        if (error.code === 'P2003') {
+            return res.json({ statusCode: 1, message: `Cannot delete - oil leakage entries exist for this machine. Make it Inactive instead.` });
+        }
     }
     return res.json({ statusCode: 1, message: error.message });
 }

@@ -3,6 +3,7 @@ import { openTabs } from "./features";
 import {
   countryMasterApi,
   defectMasterApi,
+  defectGroupMasterApi,
   defectCorrectionMasterApi,
   pageMasterApi,
   stateMasterApi,
@@ -41,6 +42,7 @@ import {
   TermsAndConditionsMasterApi,
   CurrencyMasterApi,
   machineMasterApi,
+  machineOilLeakageApi,
   lineAllocationMasterApi,
   operationMasterApi
   
@@ -100,6 +102,7 @@ const commonReducers = {
   openTabs,
   countryMaster: countryMasterApi.reducer,
   [defectMasterApi.reducerPath]:defectMasterApi.reducer,
+  [defectGroupMasterApi.reducerPath]: defectGroupMasterApi.reducer,
   [defectCorrectionMasterApi.reducerPath]:defectCorrectionMasterApi.reducer,
   [operationMasterApi.reducerPath] : operationMasterApi.reducer,
   pageMaster: pageMasterApi.reducer,
@@ -185,6 +188,7 @@ const commonReducers = {
   contentMaster: ContentMasterApi.reducer,
   countsMaster: CountsMasterApi.reducer,
   machineMaster: machineMasterApi.reducer,
+  [machineOilLeakageApi.reducerPath]: machineOilLeakageApi.reducer,
   percentageMaster: PercentageApi.reducer,
   Email: EmailApi.reducer,
   tagTypeMaster: tagTypeMasterApi.reducer,
@@ -194,6 +198,7 @@ const commonReducers = {
 const commonMiddleware = [
   countryMasterApi.middleware,
   defectMasterApi.middleware,
+  defectGroupMasterApi.middleware,
   defectCorrectionMasterApi.middleware,
   pageMasterApi.middleware,
   stateMasterApi.middleware,
@@ -281,6 +286,7 @@ const commonMiddleware = [
   ContentMasterApi.middleware,
   CountsMasterApi.middleware,
   machineMasterApi.middleware,
+  machineOilLeakageApi.middleware,
   PercentageApi.middleware,
   EmailApi.middleware,
   tagTypeMasterApi.middleware,

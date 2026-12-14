@@ -170,6 +170,7 @@ model User {
   MailTransactionUpdatedBy    MailTransaction[]    @relation(name: "updatedBy")
   user                        MailTransaction[]    @relation(name: "user")
   SAqlInspection              SAqlInspection[]
+  MachineOilLeakage           MachineOilLeakage[]
 }
 
 model Employee {
@@ -958,6 +959,8 @@ model Defect {
   name               String
   code               String?
   active             Boolean              @default(true)
+  DefectGroup        DefectGroup?         @relation(fields: [defectGroupId], references: [id])
+  defectGroupId      Int?
   DefectCorrection   DefectCorrection[]
   SSampleMeasurement SSampleMeasurement[]
 }
@@ -1061,13 +1064,40 @@ model SSampleValue {
 }
 
 model MachineMaster {
-  id        Int      @id @default(autoincrement())
-  name      String
-  code      String
-  active    Boolean  @default(true)
-  companyId Int
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                Int                 @id @default(autoincrement())
+  name              String
+  code              String
+  active            Boolean             @default(true)
+  companyId         Int
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  MachineOilLeakage MachineOilLeakage[]
 
   @@unique([companyId, code])
+}
+
+model DefectGroup {
+  id        Int      @id @default(autoincrement())
+  name      String
+  code      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  Defect    Defect[]
+}
+
+model MachineOilLeakage {
+  id         Int           @id @default(autoincrement())
+  companyId  Int
+  reportDate DateTime      @db.Date
+  machineId  Int
+  Machine    MachineMaster @relation(fields: [machineId], references: [id])
+  status     String
+  userId     Int?
+  User       User?         @relation(fields: [userId], references: [id])
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@unique([companyId, machineId, reportDate])
+  @@index([companyId, reportDate])
 }

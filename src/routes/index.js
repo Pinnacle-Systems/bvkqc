@@ -3,6 +3,7 @@ export { default as states } from "./states.route.js"
 export { default as defectCorrection} from "./defectCorrection.route.js"
 export { default as countries } from "./countries.route.js"
 export { default as defect } from "./defect.route.js"
+export { default as defectGroup } from "./defectGroup.route.js"
 export { default as operationMaster} from "./operationMater.route.js"
 export { default as cities } from "./cities.route.js"
 export { default as departments } from "./departments.route.js"
@@ -52,3 +53,4 @@ export { default as InchargeLineListMaster }  from "./LineAllocationInchargeMast
 
 
 export { default as machine } from "./machine.route.js"
+export { default as machineOilLeakage } from "./machineOilLeakage.route.js"
