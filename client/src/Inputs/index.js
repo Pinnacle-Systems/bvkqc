@@ -1102,3 +1102,4 @@ export const DropdownWithSearchNew = ({
   );
 };
 
+export { default as DropdownInputWithSearchNew } from "./DropdownInputWithSearchNew";

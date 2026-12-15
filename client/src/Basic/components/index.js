@@ -7,7 +7,7 @@ export { default as CompanyMaster } from "./CompanyMaster";
 export { default as DefectMaster} from "./DefectMaster";
 export { default as DefectGroupMaster } from "./DefectGroupMaster";
 export { default as DefectCorrectionmaster} from "./DefectCorrectionmaster"
-export {default as LineMaster} from "./Linemaster"
+export { default as LineMaster } from "./LineMaster";
 export { default as StateMaster } from "./StateMaster";
 export { default as CountryMaster } from "./CountryMaster";
 export { default as CurrencyMaster } from "./CurrencyMaster";

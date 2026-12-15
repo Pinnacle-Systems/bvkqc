@@ -1,12 +1,17 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import secureLocalStorage from "react-secure-storage";
 import { toast } from "react-toastify";
-import { ChevronLeft, ChevronRight, Eraser } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eraser, Plus, RotateCcw } from "lucide-react";
 import {
   useGetMonthlyOilLeakageQuery,
   useSaveMonthlyOilLeakageMutation,
 } from "../../../redux/services/MachineOilLeakageService";
+import { useGetLineMasterQuery } from "../../../redux/services/LineMasterService";
 import Loader from "../Loader";
+import SearchableTableCellSelect from "../../../ReusableComponents/SearchableTableCellSelect";
+import { MachineMaster } from "..";
+import LineMaster from "../LineMaster";
+import { DropdownInputWithSearchNew } from "../../../Inputs";
 
 // Status codes are stored as-is; keep in step with STATUSES in machineOilLeakage.service.js.
 // mark/cell: what a day cell shows, like the marks on the paper Oil Maintenance Report.
@@ -21,12 +26,118 @@ const ERASER = "";
 
 const WEEKDAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
 
+// Blank machine rows the sheet starts with, like the printed form; more can be added.
+const DEFAULT_ROWS = 15;
+const emptySlots = () => Array(DEFAULT_ROWS).fill("");
+
 // Grid geometry; the first three columns stay put while the days scroll sideways.
-const COL_SNO = 40;
-const COL_NAME = 130;
-const COL_CODE = 80;
-const COL_DAY = 32;
-const COL_TOTAL = 48;
+// Touch screens (tablets) get cells just big enough for a finger, and narrow screens
+// slimmer fixed columns, so as many days as possible fit on screen.
+const getGeometry = ({ isTouch, isNarrow, isSmall }) => ({
+  sno: isNarrow ? 30 : 36,
+  name: isSmall ? 104 : isNarrow ? 118 : isTouch ? 140 : 170,
+  code: isSmall ? 60 : isNarrow ? 72 : 96,
+  day: isTouch ? 36 : 30,
+  total: isTouch ? 42 : 44,
+  rowHeight: isTouch ? "h-9" : "h-7",
+});
+
+// Columns the user can drag wider or narrower: [min, max] in px. The chosen widths are kept
+// in this browser, so the sheet opens the same way next time.
+const RESIZABLE_COLUMNS = { name: [80, 480], code: [40, 240] };
+const COLUMN_WIDTHS_KEY = "machineOilLeakage.columnWidths";
+// Line picked on the sheet ("" = all lines), kept in this browser.
+const LINE_KEY = "machineOilLeakage.lineId";
+const loadLineId = () => {
+  try {
+    return localStorage.getItem(LINE_KEY) || "";
+  } catch {
+    return "";
+  }
+};
+
+const loadColumnWidths = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(COLUMN_WIDTHS_KEY)) || {};
+    return Object.fromEntries(
+      Object.entries(saved).filter(
+        ([key, width]) => RESIZABLE_COLUMNS[key] && Number.isFinite(width)
+      )
+    );
+  } catch {
+    return {};
+  }
+};
+
+// Drag handle on the right edge of a header cell. Works with mouse, pen and touch;
+// double-click puts the column back to its default width.
+const ColumnResizer = ({ width, limits: [min, max], onResize, onReset }) => {
+  const startResize = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const handle = event.currentTarget;
+    const startX = event.clientX;
+    handle.setPointerCapture?.(event.pointerId);
+
+    const move = (e) =>
+      onResize(Math.min(max, Math.max(min, Math.round(width + e.clientX - startX))));
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  };
+
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      title="Drag to resize, double-click to reset"
+      onPointerDown={startResize}
+      onDoubleClick={onReset}
+      className="absolute top-0 right-0 h-full w-2 cursor-col-resize touch-none hover:bg-sky-300/70 active:bg-sky-400/80"
+    />
+  );
+};
+
+// Tracks a CSS media query, e.g. "(pointer: coarse)" for touch screens.
+const useMediaQuery = (query) => {
+  const get = () => typeof window !== "undefined" && window.matchMedia(query).matches;
+  const [matches, setMatches] = useState(get);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const onChange = () => setMatches(media.matches);
+    onChange();
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+};
+
+// Height left between the element's top and the bottom of the window, kept up to date when
+// the window resizes or the header above wraps onto more lines (tablet portrait).
+const useFillHeight = (ref, bottomGap = 8) => {
+  const [height, setHeight] = useState(null);
+  useLayoutEffect(() => {
+    const update = () => {
+      if (!ref.current) return;
+      const top = ref.current.getBoundingClientRect().top;
+      setHeight(Math.max(300, window.innerHeight - top - bottomGap));
+    };
+    update();
+    window.addEventListener("resize", update);
+    const observer = new ResizeObserver(update);
+    if (ref.current?.parentElement) observer.observe(ref.current.parentElement);
+    return () => {
+      window.removeEventListener("resize", update);
+      observer.disconnect();
+    };
+  }, [ref, bottomGap]);
+  return height;
+};
 
 // "YYYY-MM-DD" in the browser's own timezone (toISOString alone would give the UTC day).
 const toDateString = (date) => {
@@ -48,18 +159,41 @@ const formatMonth = (monthString) => {
 
 const cellKey = (machineId, day) => `${machineId}-${day}`;
 
+const daysInMonthOf = (monthString) => {
+  const [y, m] = monthString.split("-").map(Number);
+  return new Date(y, m, 0).getDate();
+};
+
 export default function MachineOilLeakage() {
   const todayString = toDateString(new Date());
   const currentMonth = todayString.slice(0, 7);
   const todayDay = Number(todayString.slice(8, 10));
 
   const [month, setMonth] = useState(currentMonth);
-  // Unsaved edits for the shown month: { "machineId-day": status } ("" = cleared back to not checked).
   const [changes, setChanges] = useState({});
   const [brush, setBrush] = useState("NO_LEAK");
-  // While the mouse is held down, the value being painted across cells (null = not painting).
   const [dragValue, setDragValue] = useState(null);
-  const [searchValue, setSearchValue] = useState("");
+  const [slots, setSlots] = useState(emptySlots);
+
+  const isTouch = useMediaQuery("(pointer: coarse)");
+  const isNarrow = useMediaQuery("(max-width: 1023px)");
+  const isSmall = useMediaQuery("(max-width: 639px)");
+
+  const [columnWidths, setColumnWidths] = useState(loadColumnWidths);
+  const geo = { ...getGeometry({ isTouch, isNarrow, isSmall }), ...columnWidths };
+  const resizeColumn = (key, width) => setColumnWidths((prev) => ({ ...prev, [key]: width }));
+  const resetColumn = (key) =>
+    setColumnWidths(({ [key]: _removed, ...rest }) => rest);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COLUMN_WIDTHS_KEY, JSON.stringify(columnWidths));
+    } catch {
+    }
+  }, [columnWidths]);
+  const gridRef = useRef(null);
+  const gridHeight = useFillHeight(gridRef);
+  const lastPointerType = useRef("mouse");
 
   const companyId = secureLocalStorage.getItem(
     sessionStorage.getItem("sessionId") + "userCompanyId"
@@ -68,8 +202,47 @@ export default function MachineOilLeakage() {
     sessionStorage.getItem("sessionId") + "userId"
   );
 
+  // Line whose machines the sheet shows ("" = all lines).
+  const [lineId, setLineId] = useState(loadLineId);
+  // Lines are stored against the branch id (see Line Master).
+  const lineCompanyId = secureLocalStorage.getItem(
+    sessionStorage.getItem("sessionId") + "currentBranchId"
+  );
+  const { data: lineData, isSuccess: linesLoaded } = useGetLineMasterQuery({
+    params: { companyId: lineCompanyId },
+    searchParams: "",
+  });
+  // "All Lines", then active lines (plus the chosen one even if it was made inactive).
+  const lineOptions = useMemo(
+    () => [
+      { value: "", show: "All Lines" },
+      ...(lineData?.data || [])
+        .filter((line) => line.active || String(line.id) === String(lineId))
+        .map((line) => ({
+          value: String(line.id),
+          show: `${line.lineName || line.lineNo}${line.active ? "" : " - Inactive"}`,
+        })),
+    ],
+    [lineData, lineId]
+  );
+
+  // A remembered line that no longer exists falls back to all lines.
+  useEffect(() => {
+    if (linesLoaded && lineId && !(lineData?.data || []).some((l) => String(l.id) === String(lineId))) {
+      setLineId("");
+    }
+  }, [linesLoaded, lineData, lineId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LINE_KEY, lineId);
+    } catch {
+      // Storage blocked; the line still applies for this visit.
+    }
+  }, [lineId]);
+
   const { data: monthlyData, isLoading, isFetching } = useGetMonthlyOilLeakageQuery(
-    { params: { companyId, month } },
+    { params: { companyId, month, lineId: lineId || undefined } },
     { skip: !companyId || !month, refetchOnMountOrArgChange: true }
   );
   const [saveMonthly, { isLoading: isSaving }] = useSaveMonthlyOilLeakageMutation();
@@ -80,13 +253,54 @@ export default function MachineOilLeakage() {
 
   useEffect(() => {
     const stopPainting = () => setDragValue(null);
-    window.addEventListener("mouseup", stopPainting);
-    return () => window.removeEventListener("mouseup", stopPainting);
+    window.addEventListener("pointerup", stopPainting);
+    window.addEventListener("pointercancel", stopPainting);
+    return () => {
+      window.removeEventListener("pointerup", stopPainting);
+      window.removeEventListener("pointercancel", stopPainting);
+    };
   }, []);
 
-  const isLoaded = monthlyData?.statusCode === 0 && monthlyData?.data?.month === month;
-  const rows = isLoaded ? monthlyData.data.rows || [] : [];
-  const daysInMonth = isLoaded ? monthlyData.data.daysInMonth : 0;
+  const isLoaded =
+    monthlyData?.statusCode === 0 &&
+    monthlyData?.data?.month === month &&
+    String(monthlyData?.data?.lineId ?? "") === String(lineId || "");
+  // Every machine that can be picked, each with its saved marks for the month.
+  const machines = useMemo(
+    () => (isLoaded ? monthlyData.data.rows || [] : []),
+    [isLoaded, monthlyData]
+  );
+  const machineById = useMemo(
+    () => new Map(machines.map((m) => [m.machineId, m])),
+    [machines]
+  );
+  const daysInMonth = daysInMonthOf(month);
+  // The table is exactly as wide as its columns. Without this the browser squeezes the
+  // columns to fit a narrow screen and the fixed left columns slide over the days.
+  const tableWidth = geo.sno + geo.name + geo.code + daysInMonth * geo.day + geo.total;
+
+  // Machines that already have marks this month take a row of their own (blank rows first,
+  // then new rows); rows the user has picked stay where they are.
+  useEffect(() => {
+    if (!isLoaded) return;
+    const withEntries = machines
+      .filter((m) => Object.keys(m.days || {}).length > 0)
+      .map((m) => m.machineId);
+    setSlots((prev) => {
+      const next = prev.filter((id) => id === "" || machineById.has(id));
+      withEntries.forEach((id) => {
+        if (next.includes(id)) return;
+        const blank = next.indexOf("");
+        if (blank === -1) next.push(id);
+        else next[blank] = id;
+      });
+      while (next.length < DEFAULT_ROWS) next.push("");
+      return next;
+    });
+  }, [isLoaded, machines, machineById]);
+
+  // The sheet rows that have a machine picked.
+  const rows = slots.map((id) => machineById.get(id)).filter(Boolean);
 
   const days = useMemo(() => {
     const [y, m] = month.split("-").map(Number);
@@ -134,15 +348,6 @@ export default function MachineOilLeakage() {
     return result;
   }, [rows, days, changes]);
 
-  const visibleRows = rows.filter((row) => {
-    const search = searchValue.trim().toLowerCase();
-    return (
-      !search ||
-      row.name.toLowerCase().includes(search) ||
-      row.code.toLowerCase().includes(search)
-    );
-  });
-
   // Applies a set of { row, day, value } edits, dropping any that match what is already saved.
   const applyEdits = (edits) => {
     setChanges((prev) => {
@@ -156,21 +361,31 @@ export default function MachineOilLeakage() {
     });
   };
 
-  // Clicking a cell paints the chosen status; clicking a cell that already has it clears it.
-  // Holding the mouse and dragging paints the same value across cells.
-  const startPaint = (row, day, event) => {
-    if (event.button !== 0) return;
+  // Clicking or tapping a cell paints the chosen status; doing it on a cell that already has
+  // it clears it. With a mouse, holding the button and dragging paints across cells. On a
+  // touch screen a swipe scrolls the grid instead, so touch marks on tap (click) only.
+  const toggleValue = (row, day) => (currentStatus(row, day) === brush ? ERASER : brush);
+
+  const handleCellPointerDown = (row, day, event) => {
+    lastPointerType.current = event.pointerType;
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
     event.preventDefault();
-    const value = currentStatus(row, day) === brush ? ERASER : brush;
+    const value = toggleValue(row, day);
     setDragValue(value);
     applyEdits([{ row, day, value }]);
   };
 
-  const continuePaint = (row, day) => {
-    if (dragValue === null) return;
+  const handleCellPointerEnter = (row, day, event) => {
+    if (dragValue === null || event.pointerType !== "mouse") return;
     applyEdits([{ row, day, value: dragValue }]);
   };
 
+  const handleCellClick = (row, day) => {
+    if (lastPointerType.current === "mouse") return; // already handled on pointer down
+    applyEdits([{ row, day, value: toggleValue(row, day) }]);
+  };
+
+  // Right-click (or long-press on a tablet that supports it) clears a cell.
   const clearCell = (row, day, event) => {
     event.preventDefault();
     applyEdits([{ row, day, value: ERASER }]);
@@ -182,11 +397,15 @@ export default function MachineOilLeakage() {
       toast.info("Pick a status first, then click the day to fill it");
       return;
     }
-    const edits = visibleRows
+    const edits = rows
       .filter((row) => !currentStatus(row, day))
       .map((row) => ({ row, day, value: brush }));
     if (edits.length === 0) {
-      toast.info(`All machines are already checked for day ${day}`);
+      toast.info(
+        rows.length === 0
+          ? "Select machines in the rows first"
+          : `All machines are already checked for day ${day}`
+      );
       return;
     }
     applyEdits(edits);
@@ -205,8 +424,53 @@ export default function MachineOilLeakage() {
       return;
     }
     setChanges({});
+    setSlots(emptySlots());
     setMonth(newMonth);
   };
+
+  const changeLine = (newLineId) => {
+    if (String(newLineId) === String(lineId)) return;
+    if (
+      unsavedCount > 0 &&
+      !window.confirm(`${unsavedCount} unsaved change(s) will be lost. Continue?`)
+    ) {
+      return;
+    }
+    setChanges({});
+    setSlots(emptySlots());
+    setLineId(newLineId);
+  };
+
+  const hasSavedEntries = (row) => Object.keys(row?.days || {}).length > 0;
+  const unsavedKeysOf = (machineId) =>
+    Object.keys(changes).filter((key) => key.startsWith(`${machineId}-`));
+
+  // Picking a machine for a sheet row. A row whose machine already has saved marks this
+  // month is locked, so saved marks never disappear from the sheet.
+  const changeSlotMachine = (index, value) => {
+    const previous = slots[index];
+    const next = value === "" || value === null || value === undefined ? "" : Number(value);
+    if (previous === next) return;
+    if (previous !== "") {
+      const dropped = unsavedKeysOf(previous);
+      if (
+        dropped.length > 0 &&
+        !window.confirm(`${dropped.length} unsaved mark(s) for this row will be lost. Continue?`)
+      ) {
+        return;
+      }
+      if (dropped.length > 0) {
+        setChanges((prev) => {
+          const updated = { ...prev };
+          dropped.forEach((key) => delete updated[key]);
+          return updated;
+        });
+      }
+    }
+    setSlots((prev) => prev.map((id, i) => (i === index ? next : id)));
+  };
+
+  const addRow = () => setSlots((prev) => [...prev, ""]);
 
   const saveData = async () => {
     if (unsavedCount === 0) {
@@ -220,6 +484,7 @@ export default function MachineOilLeakage() {
       const result = await saveMonthly({
         companyId,
         month,
+        lineId: lineId || undefined,
         userId,
         items: unsavedItems,
       }).unwrap();
@@ -249,7 +514,7 @@ export default function MachineOilLeakage() {
   };
 
   const cellTitle = (row, day, status) => {
-    const label = STATUS_BY_VALUE[status]?.label ?? "Not checked";
+    const label = STATUS_BY_VALUE[status]?.label ?? "Pending to check";
     const saved = row.days?.[day];
     const savedBy =
       saved?.updatedBy && status === saved.status
@@ -258,32 +523,40 @@ export default function MachineOilLeakage() {
     return `${row.name} ${row.code} · Day ${day}: ${label}${savedBy}`;
   };
 
-  const navBtn =
-    "w-7 h-7 flex items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed";
+  // Controls stay finger-sized on touch screens but compact everywhere.
+  const ctl = isTouch ? "h-9 text-[13px]" : "h-8 text-[13px]";
+  const navBtn = `${isTouch ? "w-9 h-9" : "w-8 h-8"} flex items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed`;
   const gridLine = "border-r border-b border-sky-300";
   const headCell = `${gridLine} bg-sky-50 text-sky-900 font-semibold text-[11px] text-center`;
   const stickyLeft = (left) => ({ position: "sticky", left, zIndex: 2 });
+  const hover = (cls) => (isTouch ? "" : cls); // hover styles stick after a tap on tablets
+  const iconSize = isTouch ? 18 : 16;
 
   return (
-    <div onKeyDown={handleKeyDown} className="px-0">
-      {/* Header: title, month picker, actions */}
-      <div className="w-full flex flex-wrap gap-2 justify-between my-2 bg-white mx-1 p-2 items-center">
-        <div>
-          <h1 className="text-[17px] font-bold text-gray-800">Oil Maintenance Report</h1>
-          <p className="text-[12px] text-gray-500">Machine oil leakage check, month {formatMonth(month)}</p>
+    <div onKeyDown={handleKeyDown} className="px-1">
+      {/* One toolbar: title, month, marks, save. On a tablet in portrait it wraps onto two
+          lines; on a PC or tablet in landscape it is a single line. */}
+      <div className="w-full flex flex-wrap items-center gap-x-3 gap-y-1.5 my-1.5 bg-white px-2 py-1.5 rounded">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <h1 className="text-[15px] font-bold text-gray-800 whitespace-nowrap">
+            {isSmall ? "Oil Maintenance" : "Oil Maintenance Report"}
+          </h1>
+          {!isNarrow && (
+            <span className="text-[12px] text-gray-500 whitespace-nowrap">{formatMonth(month)}</span>
+          )}
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <span className="text-[13px] font-semibold text-sky-900 mr-1">MONTH :</span>
+        {/* Month */}
+        <div className="flex items-center gap-1">
           <button className={navBtn} title="Previous month" onClick={() => changeMonth(shiftMonth(month, -1))}>
-            <ChevronLeft size={16} />
+            <ChevronLeft size={iconSize} />
           </button>
           <input
             type="month"
             value={month}
             max={currentMonth}
             onChange={(e) => changeMonth(e.target.value)}
-            className="px-2 py-1 text-[13px] border border-gray-300 rounded focus:outline-none focus:border-blue-500"
+            className={`${ctl} ${isSmall ? "w-[150px]" : "w-[150px]"} px-1.5 border border-gray-300 rounded focus:outline-none focus:border-blue-500`}
           />
           <button
             className={navBtn}
@@ -291,214 +564,267 @@ export default function MachineOilLeakage() {
             disabled={month >= currentMonth}
             onClick={() => changeMonth(shiftMonth(month, 1))}
           >
-            <ChevronRight size={16} />
+            <ChevronRight size={iconSize} />
           </button>
+          {!isNarrow && month !== currentMonth && (
+            <button
+              onClick={() => changeMonth(currentMonth)}
+              className={`${ctl} px-2 border border-gray-300 text-gray-700 rounded bg-white hover:bg-gray-100 whitespace-nowrap`}
+            >
+              This Month
+            </button>
+          )}
+        </div>
+
+        {/* Line: the sheet shows only that line's machines. Search, or add a new line. */}
+        <DropdownInputWithSearchNew
+          options={lineOptions}
+          value={lineId}
+          setValue={(nextLineId) => changeLine(String(nextLineId ?? ""))}
+          placeholder="Search line"
+          containerClassName=""
+          width={isSmall ? "w-[140px]" : "w-[190px]"}
+          className={`${ctl} rounded`}
+          childComponent={LineMaster}
+          addNewLabel="+ Add New Line"
+        />
+
+        {/* Marks: a segmented picker that is also the legend; the badge is this month's count. */}
+        <div className="flex items-center rounded border border-gray-300 overflow-hidden">
+          {STATUS_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => setBrush(option.value)}
+              title={option.label}
+              className={`${ctl} flex items-center gap-1 px-2 border-r border-gray-300 ${brush === option.value ? option.brush : `bg-white text-gray-700 ${hover("hover:bg-gray-50")}`
+                }`}
+            >
+              <span className="font-bold min-w-[14px] text-center">{option.mark}</span>
+              {!isSmall && <span className="whitespace-nowrap text-[12px]">{option.label}</span>}
+              <span
+                className={`text-[10px] leading-4 px-1 rounded-full ${brush === option.value ? "bg-white/25" : "bg-gray-100 text-gray-600"
+                  }`}
+              >
+                {counts[option.value]}
+              </span>
+            </button>
+          ))}
           <button
-            onClick={() => changeMonth(currentMonth)}
-            disabled={month === currentMonth}
-            className="ml-1 text-[13px] px-3 py-1 border border-gray-400 text-gray-700 rounded bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+            type="button"
+            onClick={() => setBrush(ERASER)}
+            title="Clear: tap or click a cell to empty it"
+            className={`${ctl} flex items-center gap-1 px-2 ${brush === ERASER ? "bg-gray-700 text-white" : `bg-white text-gray-700 ${hover("hover:bg-gray-50")}`
+              }`}
           >
-            This Month
+            <Eraser size={isTouch ? 15 : 14} />
+            {!isSmall && <span className="text-[12px]">Clear</span>}
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Save */}
+        <div className="flex items-center gap-1.5 ml-auto">
+          <span className="text-[12px] text-gray-600 whitespace-nowrap mr-1">
+            Pending to check <span className="font-bold">{counts.pending}</span>
+          </span>
           {unsavedCount > 0 && (
             <button
               onClick={discardChanges}
-              className="text-[13px] px-3 py-1 border border-gray-400 text-gray-700 rounded bg-white hover:bg-gray-100"
+              title="Discard unsaved changes"
+              className={`${navBtn} text-gray-700`}
             >
-              Discard
+              <RotateCcw size={isTouch ? 16 : 15} />
             </button>
           )}
           <button
             onClick={saveData}
             disabled={isSaving || unsavedCount === 0}
-            className="text-[13px] px-4 py-1 border border-indigo-600 rounded bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className={`${ctl} px-4 border border-indigo-600 rounded bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap`}
           >
             {isSaving ? "Saving..." : `Save${unsavedCount > 0 ? ` (${unsavedCount})` : ""}`}
           </button>
         </div>
       </div>
 
-      {/* Status picker (also the legend) and month summary */}
-      <div className="flex flex-wrap items-center gap-2 mx-1 mb-2">
-        <span className="text-[12px] text-gray-600">Mark with:</span>
-        {STATUS_OPTIONS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => setBrush(option.value)}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded border text-[12px] ${
-              brush === option.value ? option.brush : option.chip
-            }`}
-          >
-            <span className="font-bold w-4 text-center">{option.mark}</span>
-            {option.label}
-            <span className="font-bold">({counts[option.value]})</span>
-          </button>
-        ))}
-        <button
-          type="button"
-          onClick={() => setBrush(ERASER)}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded border text-[12px] ${
-            brush === ERASER ? "bg-gray-700 border-gray-700 text-white" : "bg-white border-gray-300 text-gray-700"
-          }`}
-        >
-          <Eraser size={13} />
-          Clear
-        </button>
-        <div className="px-2.5 py-1 rounded border text-[12px] bg-white border-gray-300 text-gray-700">
-          Not Checked: <span className="font-bold">{counts.pending}</span>
-        </div>
-        {unsavedCount > 0 && (
-          <div className="px-2.5 py-1 rounded border text-[12px] bg-yellow-50 border-yellow-400 text-yellow-800">
-            {unsavedCount} unsaved change(s)
-          </div>
-        )}
-        <span className="text-[11px] text-gray-500">
-          Click or drag across cells to mark · click a marked cell again or right-click to clear · click a day number to fill that day
-        </span>
-      </div>
-
-      {/* Monthly grid: machines down, days 1-31 across */}
-      <div className="flex flex-col bg-white h-[calc(100vh-220px)] min-h-[320px] mx-1 border border-sky-300">
-        {isLoading || isFetching ? (
+      {/* Monthly grid: machines down, days across. Fills the rest of the screen and scrolls
+          both ways; S.No, machine and code stay fixed on the left. */}
+      <div
+        ref={gridRef}
+        style={{ height: gridHeight ?? undefined }}
+        className="flex flex-col bg-white min-h-[300px] border border-sky-300 rounded"
+      >
+        {isLoading || (isFetching && !isLoaded) ? (
           <div className="py-10 flex justify-center">
             <Loader />
           </div>
-        ) : rows.length === 0 ? (
-          <div className="py-10 text-center text-gray-500 text-[13px]">
-            No machines found. Add machines in Machine Master.
-          </div>
         ) : (
-          <div className="flex-1 overflow-auto custom-scrollbar select-none">
+          <div
+            className="flex-1 overflow-auto custom-scrollbar select-none"
+            style={{ WebkitOverflowScrolling: "touch", overscrollBehavior: "contain" }}
+          >
             <table
               className="table-fixed text-[12px]"
-              style={{ borderCollapse: "separate", borderSpacing: 0 }}
+              style={{ borderCollapse: "separate", borderSpacing: 0, width: tableWidth, minWidth: tableWidth }}
             >
               <colgroup>
-                <col style={{ width: COL_SNO }} />
-                <col style={{ width: COL_NAME }} />
-                <col style={{ width: COL_CODE }} />
+                <col style={{ width: geo.sno }} />
+                <col style={{ width: geo.name }} />
+                <col style={{ width: geo.code }} />
                 {days.map(({ day }) => (
-                  <col key={day} style={{ width: COL_DAY }} />
+                  <col key={day} style={{ width: geo.day }} />
                 ))}
-                <col style={{ width: COL_TOTAL }} />
+                <col style={{ width: geo.total }} />
               </colgroup>
               <thead className="sticky top-0 z-10">
                 <tr>
-                  <th className={`${headCell} px-1 py-1`} style={{ ...stickyLeft(0), zIndex: 3 }}>
+                  <th className={`${headCell} px-0.5 py-0.5`} style={{ ...stickyLeft(0), zIndex: 3 }}>
                     S.No
                   </th>
-                  <th className={`${headCell} px-1 py-1`} style={{ ...stickyLeft(COL_SNO), zIndex: 3 }}>
-                    <div>M/C Name</div>
-                    <input
-                      value={searchValue}
-                      onChange={(e) => setSearchValue(e.target.value)}
-                      placeholder="Search"
-                      className="mt-1 w-full px-1 py-0.5 text-[11px] font-normal border border-gray-300 rounded bg-white text-gray-700 focus:outline-none focus:border-blue-500"
+                  <th className={`${headCell} px-1 py-0.5`} style={{ ...stickyLeft(geo.sno), zIndex: 3 }}>
+                    Machine Name
+                    <ColumnResizer
+                      width={geo.name}
+                      limits={RESIZABLE_COLUMNS.name}
+                      onResize={(width) => resizeColumn("name", width)}
+                      onReset={() => resetColumn("name")}
                     />
                   </th>
-                  <th className={`${headCell} px-1 py-1`} style={{ ...stickyLeft(COL_SNO + COL_NAME), zIndex: 3 }}>
-                    Machine
+                  <th className={`${headCell} px-0.5 py-0.5`} style={{ ...stickyLeft(geo.sno + geo.name), zIndex: 3 }}>
+                    Machine Code
+                    <ColumnResizer
+                      width={geo.code}
+                      limits={RESIZABLE_COLUMNS.code}
+                      onResize={(width) => resizeColumn("code", width)}
+                      onReset={() => resetColumn("code")}
+                    />
                   </th>
                   {days.map(({ day, weekdayLetter, isSunday, isFuture, isToday }) => (
                     <th
                       key={day}
                       onClick={() => !isFuture && fillDay(day)}
                       title={isFuture ? undefined : `Mark all unchecked machines for day ${day}`}
-                      className={`${headCell} py-1 ${
-                        isFuture ? "text-gray-400 cursor-not-allowed" : "cursor-pointer hover:bg-sky-200"
-                      } ${isSunday ? "bg-rose-50" : ""} ${isToday ? "bg-sky-200" : ""}`}
+                      className={`${headCell} py-0.5 ${isFuture ? "text-gray-400 cursor-not-allowed" : `cursor-pointer ${hover("hover:bg-sky-200")}`
+                        } ${isSunday ? "bg-rose-50" : ""} ${isToday ? "bg-sky-200" : ""}`}
                     >
-                      <div className="text-[12px]">{day}</div>
-                      <div className={`text-[9px] font-normal ${isSunday ? "text-rose-600" : "text-gray-500"}`}>
+                      <div className="text-[12px] leading-4">{day}</div>
+                      <div className={`text-[9px] leading-3 font-normal ${isSunday ? "text-rose-600" : "text-gray-500"}`}>
                         {weekdayLetter}
                       </div>
                     </th>
                   ))}
-                  <th className={`${headCell} py-1`} title="Leak entries this month">
+                  <th className={`${headCell} py-0.5 text-[10px]`} title="Leak entries this month">
                     Leaks
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={days.length + 4} className="py-10 text-center text-gray-500">
-                      No machines match the search.
-                    </td>
-                  </tr>
-                ) : (
-                  visibleRows.map((row, index) => {
-                    let leakCount = 0;
-                    const dayCells = days.map(({ day, isSunday, isFuture }) => {
-                      const status = currentStatus(row, day);
-                      const option = STATUS_BY_VALUE[status];
-                      const isChanged = cellKey(row.machineId, day) in changes;
-                      if (status === "LEAK") leakCount += 1;
+                {slots.map((machineId, index) => {
+                  const row = machineById.get(machineId);
+                  const takenByOtherRows = new Set(slots.filter((id, i) => i !== index && id !== ""));
+                  const locked = hasSavedEntries(row);
+                  const fixedCell = `${gridLine} bg-white ${hover("group-hover:bg-sky-50")}`;
 
-                      if (isFuture) {
-                        return <td key={day} className={`${gridLine} bg-gray-100`} />;
-                      }
+                  let leakCount = 0;
+                  const dayCells = days.map(({ day, isSunday, isFuture }) => {
+                    if (!row || isFuture) {
                       return (
                         <td
                           key={day}
-                          onMouseDown={(e) => startPaint(row, day, e)}
-                          onMouseEnter={() => continuePaint(row, day)}
-                          onContextMenu={(e) => clearCell(row, day, e)}
-                          title={cellTitle(row, day, status)}
-                          className={`${gridLine} h-7 p-0 text-center cursor-pointer ${
-                            option ? option.cell : isSunday ? "bg-rose-50/60" : ""
-                          } ${isChanged ? "ring-2 ring-inset ring-yellow-400" : ""} ${
-                            option ? "" : "hover:bg-sky-100"
-                          }`}
-                        >
-                          {option?.mark}
-                        </td>
+                          className={`${gridLine} ${geo.rowHeight} ${isFuture ? "bg-gray-100" : isSunday ? "bg-rose-50/60" : ""
+                            }`}
+                        />
                       );
-                    });
-
+                    }
+                    const status = currentStatus(row, day);
+                    const option = STATUS_BY_VALUE[status];
+                    const isChanged = cellKey(row.machineId, day) in changes;
+                    if (status === "LEAK") leakCount += 1;
                     return (
-                      <tr key={row.machineId} className="group">
-                        <td
-                          className={`${gridLine} px-1 text-center text-gray-600 bg-white group-hover:bg-sky-50`}
-                          style={stickyLeft(0)}
-                        >
-                          {index + 1}
-                        </td>
-                        <td
-                          className={`${gridLine} px-1.5 text-gray-800 truncate bg-white group-hover:bg-sky-50`}
-                          style={stickyLeft(COL_SNO)}
-                          title={row.name}
-                        >
-                          {row.name}
-                          {!row.machineActive && (
-                            <span className="ml-1 text-[10px] text-red-500">(Inactive)</span>
-                          )}
-                        </td>
-                        <td
-                          className={`${gridLine} px-1.5 text-gray-700 font-mono truncate bg-white group-hover:bg-sky-50`}
-                          style={stickyLeft(COL_SNO + COL_NAME)}
-                          title={row.code}
-                        >
-                          {row.code}
-                        </td>
-                        {dayCells}
-                        <td
-                          className={`${gridLine} text-center font-semibold ${
-                            leakCount > 0 ? "text-red-600" : "text-gray-400"
+                      <td
+                        key={day}
+                        onPointerDown={(e) => handleCellPointerDown(row, day, e)}
+                        onPointerEnter={(e) => handleCellPointerEnter(row, day, e)}
+                        onClick={() => handleCellClick(row, day)}
+                        onContextMenu={(e) => clearCell(row, day, e)}
+                        title={isTouch ? undefined : cellTitle(row, day, status)}
+                        className={`${gridLine} ${geo.rowHeight} p-0 text-center cursor-pointer ${option ? option.cell : isSunday ? "bg-rose-50/60" : ""
+                          } ${isChanged ? "ring-2 ring-inset ring-yellow-400" : ""} ${option ? "" : hover("hover:bg-sky-100")
                           }`}
-                        >
-                          {leakCount}
-                        </td>
-                      </tr>
+                      >
+                        {option?.mark}
+                      </td>
                     );
-                  })
-                )}
+                  });
+
+                  return (
+                    <tr key={index} className="group">
+                      <td className={`${fixedCell} px-1 text-center text-gray-600`} style={stickyLeft(0)}>
+                        {index + 1}
+                      </td>
+                      {/* Machine picker. While it is open its cell is raised above the rows
+                          below and the header, so the option list is not hidden behind them. */}
+                      <td
+                        className={`${fixedCell} px-0.5 z-[2] focus-within:z-30`}
+                        style={{ position: "sticky", left: geo.sno }}
+                        title={
+                          locked
+                            ? "This machine has saved marks this month; clear them to change the machine"
+                            : row
+                              ? row.name
+                              : undefined
+                        }
+                      >
+                        <div
+                          className={`${isTouch ? "h-8" : "h-6"} pl-1 pr-4 rounded border ${locked ? "border-transparent" : "border-gray-200 bg-white"
+                            }`}
+                        >
+                          <SearchableTableCellSelect
+                            value={machineId}
+                            options={machines
+                              .filter((m) => m.machineId === machineId || !takenByOtherRows.has(m.machineId))
+                              .map((m) => ({
+                                value: m.machineId,
+                                label: `${m.name}${m.machineActive ? "" : " - Inactive"}`,
+                              }))}
+                            disabled={locked}
+                            placeholder={machines.length === 0 ? "Add a machine" : "Select machine"}
+                            onChange={(nextValue) => changeSlotMachine(index, nextValue)}
+                            addNewModalWidth="w-[92%] max-w-[420px] h-[400px]"
+                            dropdownClassName="w-[200px]"
+                            childComponent={MachineMaster}
+                            childProps={{ defaultLineId: lineId }}
+                            addNewLabel="+ Add New Machine"
+                          />
+                        </div>
+                      </td>
+                      <td
+                        className={`${fixedCell} px-1 text-center text-gray-700 font-mono truncate`}
+                        style={stickyLeft(geo.sno + geo.name)}
+                        title={row?.code}
+                      >
+                        {row?.code}
+                      </td>
+                      {dayCells}
+                      <td
+                        className={`${gridLine} text-center font-semibold ${leakCount > 0 ? "text-red-600" : "text-gray-400"
+                          }`}
+                      >
+                        {row ? leakCount : ""}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+            <button
+              type="button"
+              onClick={addRow}
+              className={`sticky left-0 m-1.5 flex items-center gap-1 ${isTouch ? "h-9 px-3" : "h-7 px-3"
+                } text-[12px] border border-sky-400 text-sky-800 rounded bg-white hover:bg-sky-50`}
+            >
+              <Plus size={14} />
+              Add Row
+            </button>
           </div>
         )}
       </div>

@@ -65,7 +65,7 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
     "PAY TERM MASTER": <PayTermMaster />,
     "SIZE MASTER": <SizeMaster />,
     "LOCATION MASTER": <LocationMaster />,
-    "DASHBOARD": <Dashboard />,
+    // "DASHBOARD": <Dashboard />,
     "LINE MASTER": <LineMaster />,
     "ORDER IMPORT": <OrderImport />,
     "ALLOCATION": <Allocation />,

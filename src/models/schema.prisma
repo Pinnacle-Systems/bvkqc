@@ -808,6 +808,7 @@ model LineMaster {
   InchargeLineListMaster InchargeLineListMaster[]
   AqlInspection          AqlInspection[]
   SAqlInspection         SAqlInspection[]
+  MachineMaster          MachineMaster[]
 }
 
 model Product {
@@ -1069,11 +1070,16 @@ model MachineMaster {
   code              String
   active            Boolean             @default(true)
   companyId         Int
+  // Line the machine stands on. Optional in the database so machines made before lines
+  // existed keep working; the Machine Master form asks for it.
+  lineId            Int?
+  Line              LineMaster?         @relation(fields: [lineId], references: [id])
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
   MachineOilLeakage MachineOilLeakage[]
 
   @@unique([companyId, code])
+  @@index([lineId])
 }
 
 model DefectGroup {

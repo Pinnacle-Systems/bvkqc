@@ -1,7 +1,18 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { LINE_MASTER} from "../../Api";
+import machineMasterApi from "./MachineMasterService";
 
 const BASE_URL = process.env.REACT_APP_SERVER_URL;
+
+// Machine lists show each machine's line, so refresh them whenever a line changes.
+const refreshMachines = async (_arg, { dispatch, queryFulfilled }) => {
+    try {
+        await queryFulfilled;
+        dispatch(machineMasterApi.util.invalidateTags(["Machine"]));
+    } catch {
+        // The mutation failed; nothing to refresh.
+    }
+};
 
 const LineMasterApi = createApi({
     reducerPath: "lineMaster",
@@ -55,6 +66,7 @@ const LineMasterApi = createApi({
                 },
             }),
             invalidatesTags: ["LineMaster"],
+            onQueryStarted: refreshMachines,
         }),
         updateLineMaster: builder.mutation({
             query: (payload) => {
@@ -66,6 +78,7 @@ const LineMasterApi = createApi({
                 };
             },
             invalidatesTags: ["LineMaster"],
+            onQueryStarted: refreshMachines,
         }),
         deleteLineMaster: builder.mutation({
             query: (id) => ({
@@ -73,6 +86,7 @@ const LineMasterApi = createApi({
                 method: "DELETE",
             }),
             invalidatesTags: ["LineMaster"],
+            onQueryStarted: refreshMachines,
         }),
     }),
 });
