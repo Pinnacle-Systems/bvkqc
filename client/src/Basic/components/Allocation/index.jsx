@@ -23,6 +23,7 @@ import {
   RiDeleteBinLine,
   RiFileSearchLine,
 } from "react-icons/ri";
+import { confirmDelete } from "../../../ReusableComponents/ConfirmDialog";
 
 const safeFormatDate = (dateString, dateFormat = "MM/dd/yyyy") => {
   if (!dateString) return <span className="text-gray-400">N/A</span>;
@@ -471,7 +472,7 @@ const AllocationForm = () => {
   }, [allocations.data, setValue]);
 
   const handleDelete = async (id) => {
-    if (window.confirm("Are you sure you want to delete this allocation?")) {
+    if (await confirmDelete()) {
       try {
         const result = await deleteAllocation(id).unwrap();
         if (result.success) {

@@ -54,13 +54,17 @@ const BranchAndFinYearForm = ({ setIsGlobalOpen }) => {
 
     }, []);
     useEffect(retrieveBranchData, [retrieveBranchData]);
-        useEffect(() => {
-        setCurrentBranch(branches[0]?.id || "");
+    // Keep the already-selected branch / fin. year (e.g. when opened from the header) while it is still
+    // in the list; otherwise (first login) default to the first branch / first active fin. year.
+    useEffect(() => {
+        setCurrentBranch((prev) =>
+            branches.some((branch) => String(branch.id) === String(prev)) ? prev : (branches[0]?.id || "")
+        );
         let selectedFinYears = dropDownFinYear(finYears?.filter(val => val?.active));
-        console.log(selectedFinYears, "selectedFinYears")
-        setcurrentFinYear(selectedFinYears[0]?.value || "");
+        setcurrentFinYear((prev) =>
+            finYears.some((finYr) => String(finYr.id) === String(prev)) ? prev : (selectedFinYears[0]?.value || "")
+        );
     }, [branches, finYears])
-    useEffect(retrieveBranchData, [retrieveBranchData]);
 
     const navigate = useNavigate();
 

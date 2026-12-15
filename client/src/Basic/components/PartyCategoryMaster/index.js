@@ -12,6 +12,7 @@ import Mastertable from '../MasterTable/Mastertable';
 import { Modal, TextInput, ToggleButton } from '../../../Inputs';
 import { statusDropdown } from '../../../Utils/DropdownData';
 import secureLocalStorage from 'react-secure-storage';
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const MODEL = "Party Category Master"
 export default function Form() {
@@ -91,14 +92,14 @@ export default function Form() {
         }
     };
 
-    const saveData = () => {
+    const saveData = async () => {
         if (!validateData(data)) {
             toast.error("Please fill all required fields...!", {
                 position: "top-center",
             });
             return;
         }
-        if (!window.confirm("Are you sure save the details ...?")) {
+        if (!await confirmSave(Boolean(id))) {
             return;
         }
         if (id) {
@@ -110,7 +111,7 @@ export default function Form() {
 
     const deleteData = async () => {
         if (id) {
-            if (!window.confirm("Are you sure to delete...?")) {
+            if (!await confirmDelete()) {
                 return;
             }
             try {

@@ -9,6 +9,7 @@ import { TextInput, Modal, ToggleButton, CheckBox, DropdownInput } from "../../.
 import MastersForm from "../MastersForm/MastersForm";
 import Mastertable from "../MasterTable/Mastertable";
 import { statusDropdown } from "../../../Utils/DropdownData";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const MODEL = "Location Master"
 
@@ -104,14 +105,14 @@ export default function Form() {
         }
     };
 
-    const saveData = () => {
+    const saveData = async () => {
         if (!validateData(data)) {
             toast.error("Please fill all required fields...!", {
                 position: "top-center",
             });
             return;
         }
-        if (!window.confirm("Are you sure save the details ...?")) {
+        if (!await confirmSave(Boolean(id))) {
             return;
         }
         if (id) {
@@ -123,7 +124,7 @@ export default function Form() {
 
     const deleteData = async () => {
         if (id) {
-            if (!window.confirm("Are you sure to delete...?")) {
+            if (!await confirmDelete()) {
                 return;
             }
             try {

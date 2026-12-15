@@ -31,6 +31,25 @@ async function get(req) {
 }
 
 
+// A defect is referenced by Defect Corrections and Sample Measurements. Returns the "cannot delete"
+// message when it is in use (naming up to 5 defect corrections), otherwise null.
+async function deleteBlockMessage(id) {
+    const defectId = parseInt(id);
+    const [correctionCount, measurementCount] = await Promise.all([
+        prisma.defectCorrection.count({ where: { defectId } }),
+        prisma.sSampleMeasurement.count({ where: { defectId } }),
+    ]);
+    if (!correctionCount && !measurementCount) return null;
+    const used = [];
+    if (correctionCount) {
+        const rows = await prisma.defectCorrection.findMany({ where: { defectId }, select: { name: true }, take: 5 });
+        const more = correctionCount > rows.length ? ` and ${correctionCount - rows.length} more` : "";
+        used.push(`Defect Correction: ${rows.map((r) => r.name).join(", ")}${more}`);
+    }
+    if (measurementCount) used.push(`Sample Measurement (${measurementCount} record${measurementCount > 1 ? "s" : ""})`);
+    return `Cannot delete this Defect Master because it is currently associated with ${used.join("; ")}.`;
+}
+
 async function getOne(id) {
     const data = await prisma.defect.findUnique({
         where: {
@@ -39,7 +58,7 @@ async function getOne(id) {
         include: includeGroup,
     })
     if (!data) return NoRecordFound("Defect");
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: { ...data, deleteBlockMessage: await deleteBlockMessage(id) } };
 }
 
 async function getSearch(req) {
@@ -61,11 +80,18 @@ async function getSearch(req) {
 }
 
 // Shared checks for create / update. Returns an error message, or null when valid.
-async function validate({ cleanName, cleanCode, groupId }) {
+// A defect name must also be unique.
+async function validate({ cleanName, cleanCode, groupId, exceptId, checkName = true }) {
     if (!cleanName || !cleanCode) return "Name and Code are required";
     if (groupId === undefined) return "Defect Group is required";
     const group = await prisma.defectGroup.findUnique({ where: { id: groupId } });
     if (!group) return "Defect Group Record Not Found";
+    if (checkName) {
+        const duplicate = await prisma.defect.findFirst({
+            where: { name: cleanName, ...(exceptId ? { id: { not: parseInt(exceptId) } } : {}) },
+        });
+        if (duplicate) return "Defect name already exists";
+    }
     return null;
 }
 
@@ -104,7 +130,8 @@ async function update(id, body) {
     })
     if (!dataFound) return NoRecordFound("Defect");
 
-    const error = await validate({ cleanName, cleanCode, groupId });
+    // the duplicate-name check only applies when the name is being changed
+    const error = await validate({ cleanName, cleanCode, groupId, exceptId: id, checkName: cleanName !== dataFound.name });
     if (error) return fail(error);
 
     const data = await prisma.defect.update({
@@ -123,6 +150,8 @@ async function update(id, body) {
 };
 
 async function remove(id) {
+    const blocked = await deleteBlockMessage(id);
+    if (blocked) return fail(blocked);
     const data = await prisma.defect.delete({
         where: {
             id: parseInt(id)

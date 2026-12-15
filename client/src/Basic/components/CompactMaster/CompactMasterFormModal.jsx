@@ -20,6 +20,8 @@ const CompactMasterFormModal = ({
   readOnly,
   childRecord = 0,
   widthClass = "w-[546px]",
+  heightClass = "", // optional, e.g. "h-[94vh]" for a tall, scrolling modal; default keeps the compact modal
+  bodyClass = "bg-white rounded px-4 pt-4 pb-5 min-h-[130px]", // optional, e.g. grey body for white cards
   children,
 }) => {
   const openTabs = useSelector((state) => state?.openTabs);
@@ -47,6 +49,7 @@ const CompactMasterFormModal = ({
     if (sessionFlag("superAdmin")) {
       callback();
       return;
+      
     }
     const finYearActive = Boolean(
       secureLocalStorage.getItem(
@@ -66,7 +69,7 @@ const CompactMasterFormModal = ({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(0,0,0,0.5)] p-3">
-      <div className={`relative bg-white rounded-lg shadow-xl ${widthClass} max-w-full max-h-full overflow-auto px-6 pt-6 pb-6`}>
+      <div className={`relative bg-white rounded-lg shadow-xl ${widthClass} max-w-full max-h-full px-6 pt-6 pb-6 ${heightClass ? `${heightClass} flex flex-col overflow-hidden` : "overflow-auto"}`}>
         <button
           type="button"
           aria-label="Close"
@@ -76,7 +79,7 @@ const CompactMasterFormModal = ({
           <X size={18} strokeWidth={2.5} />
         </button>
 
-        <div className="bg-gray-200 p-3">
+        <div className={`bg-gray-200 p-3 ${heightClass ? "flex-1 min-h-0 flex flex-col" : ""}`}>
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-5 py-2.5">
             <h2 className="text-[15px] font-semibold text-gray-800">{title}</h2>
@@ -114,7 +117,7 @@ const CompactMasterFormModal = ({
           </div>
 
           {/* Form body */}
-          <div className="mt-3 bg-white rounded px-4 pt-4 pb-5 min-h-[130px]">
+          <div className={`mt-3 ${bodyClass} ${heightClass ? "flex-1 min-h-0 overflow-auto" : ""}`}>
             {children}
           </div>
         </div>

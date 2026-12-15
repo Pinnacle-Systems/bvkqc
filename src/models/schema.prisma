@@ -398,6 +398,25 @@ model Party {
   isIgst            Boolean?          @default(false)
   isVendor          Boolean?          @default(false)
   partyType         String?
+  // Buyer Master "Add Party" full form (all optional so existing records stay valid)
+  landMark          String?
+  designation       String?
+  department        String?
+  contactNumber     String?
+  aadharNo          String?
+  msmeNo            String?
+  bankname          String?
+  bankBranchName    String?
+  accountNumber     String?
+  ifscCode          String?
+  isBranch          Boolean?          @default(false)
+  Parent            Party?            @relation("PartyBranches", fields: [parentId], references: [id], onDelete: Restrict)
+  parentId          Int?
+  Branches          Party[]           @relation("PartyBranches")
+  BranchType        BranchType?       @relation(fields: [branchTypeId], references: [id])
+  branchTypeId      Int?
+  PartyAttachment   PartyAttachment[]
+  PartyItemType     PartyItemType[]
   BillEntry         BillEntry[]
   mailId            String?
   Manufacture       order[]           @relation(name: "Manufacture")
@@ -406,6 +425,30 @@ model Party {
   receiver          MailTransaction[] @relation(name: "receiver")
   Product           Product[]
   Allocation        Allocation[]
+}
+
+model BranchType {
+  id     Int     @id @default(autoincrement())
+  name   String
+  active Boolean @default(true)
+  Party  Party[]
+}
+
+model PartyAttachment {
+  id        Int      @id @default(autoincrement())
+  Party     Party    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  partyId   Int
+  name      String?
+  filePath  String?
+  createdAt DateTime @default(now())
+}
+
+model PartyItemType {
+  id      Int     @id @default(autoincrement())
+  Party   Party   @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  partyId Int
+  name    String?
+  value   String?
 }
 
 model Hsn {

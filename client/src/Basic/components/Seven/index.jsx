@@ -19,6 +19,7 @@ import { useAdddefectCorrectionMutation, useGetdefectCorrectionQuery } from "../
 import { useGetDefectQuery } from "../../../redux/services/DefectMasterService.js";
 import { useGetOperationQuery } from "../../../redux/services/OprtaionMasterService.js";
 import Filter from "./filter.png";
+import { confirmAction, confirmDelete } from "../../../ReusableComponents/ConfirmDialog";
 
 const Aql = () => {
   const [selectedReference, setSelectedReference] = useState("");
@@ -815,8 +816,8 @@ const Aql = () => {
     }
   };
 
-  const handleReset = () => {
-    if (window.confirm("Are you sure you want to reset the form? All unsaved data will be lost.")) {
+  const handleReset = async () => {
+    if (await confirmAction({ type: "warning", message: "Are you sure you want to reset the form? All unsaved data will be lost.", confirmText: "Yes, Reset" })) {
       secureLocalStorage.removeItem(storageKey);
       setFormData({
         before: { savedSizes: [], savedMeasurements: {}, partialSavedMeasurements: {}, measurementMeta: {} },
@@ -876,9 +877,9 @@ const Aql = () => {
     toast.success(`Added current time (${timeString}) to all empty fields`);
   };
 
-  const toggleAyanCondition = () => {
+  const toggleAyanCondition = async () => {
     if (formStatus.isDirty) {
-      if (!window.confirm("You have unsaved changes. Switching ayan condition will lose your changes. Continue?")) {
+      if (!await confirmAction({ type: "warning", message: "You have unsaved changes. Switching ayan condition will lose your changes. Continue?", confirmText: "Yes, Continue" })) {
         return;
       }
     }
@@ -901,7 +902,7 @@ const Aql = () => {
 
   const deleteData = async () => {
     if (deleteId) {
-      if (!window.confirm("Are you sure to delete this inspection?")) return;
+      if (!await confirmDelete()) return;
       try {
         await removeData(deleteId).unwrap();
         setId("");
@@ -915,8 +916,8 @@ const Aql = () => {
     }
   };
 
-  const handleCancel = () => {
-    if (formStatus.isDirty && !window.confirm("You have unsaved changes. Are you sure you want to cancel?")) {
+  const handleCancel = async () => {
+    if (formStatus.isDirty && !await confirmAction({ type: "warning", message: "You have unsaved changes. Are you sure you want to cancel?", confirmText: "Yes, Continue" })) {
       return;
     }
     setNewItem(false);

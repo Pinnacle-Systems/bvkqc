@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import {
   useGetOperationQuery,
   useGetOperationByIdQuery,
+  useLazyGetOperationByIdQuery,
   useAddOperationMutation,
   useUpdateOperationMutation,
   useDeleteOperationMutation,
@@ -12,6 +13,7 @@ import ExcelImport from "./ExcelImport";
 const api = {
   useGetQuery: useGetOperationQuery,
   useGetByIdQuery: useGetOperationByIdQuery,
+  useLazyGetByIdQuery: useLazyGetOperationByIdQuery,
   useAddMutation: useAddOperationMutation,
   useUpdateMutation: useUpdateOperationMutation,
   useDeleteMutation: useDeleteOperationMutation,
@@ -42,6 +44,7 @@ export default function OperationMaster() {
       title="Operation Master"
       entity="Operation"
       api={api}
+      rowDelete
       headerExtra={
         <button
           onClick={() => setImportMode(true)}

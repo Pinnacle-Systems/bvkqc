@@ -70,8 +70,26 @@ async function getSearch(req) {
     return { statusCode: 0, data: data };
 }
 
+// A state name may exist only once per country (case-insensitive on the usual MySQL collation).
+async function stateExists(name, countryId, exceptId) {
+    const trimmed = String(name ?? "").trim();
+    if (!trimmed || !countryId) return false;
+    const found = await prisma.state.findFirst({
+        where: {
+            name: trimmed,
+            countryId: parseInt(countryId),
+            NOT: exceptId ? { id: parseInt(exceptId) } : undefined,
+        },
+    });
+    return Boolean(found);
+}
+
 async function create(body) {
     const { name, code, gstNo, countryId } = await body;
+
+    if (await stateExists(name, countryId)) {
+        return { statusCode: 1, message: "State already exists in this country" };
+    }
 
     const data = await prisma.state.create({
         data: {
@@ -95,6 +113,9 @@ async function update(id, body) {
         }
     })
     if (!dataFound) return NoRecordFound("State");
+    if (await stateExists(name, country ?? dataFound.countryId, id)) {
+        return { statusCode: 1, message: "State already exists in this country" };
+    }
     const data = await prisma.state.update({
         where: {
             id: parseInt(id),

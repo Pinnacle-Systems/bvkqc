@@ -16,6 +16,22 @@ async function get(req) {
 }
 
 
+// Names of the employees (first few) in this category, for the "cannot delete" message.
+async function employeeNames(id) {
+    const employees = await prisma.employee.findMany({
+        where: { employeeCategoryId: parseInt(id) },
+        select: { name: true },
+        take: 5,
+    });
+    return employees.map((e) => e.name).filter(Boolean);
+}
+
+function inUseMessage(names, count) {
+    const list = names.join(", ");
+    const more = count > names.length ? ` and ${count - names.length} more` : "";
+    return `Cannot delete this Employee Category Master because it is currently associated with Employee: ${list}${more}.`;
+}
+
 async function getOne(id) {
     const childRecord = await prisma.employee.count({ where: { employeeCategoryId: parseInt(id) } });
     const data = await prisma.employeeCategory.findUnique({
@@ -24,7 +40,9 @@ async function getOne(id) {
         }
     })
     if (!data) return NoRecordFound("Employee Category");
-    return { statusCode: 0, data: {...data, ...{childRecord}} };
+    const childEmployees = childRecord > 0 ? await employeeNames(id) : undefined;
+    const childMessage = childRecord > 0 ? inUseMessage(childEmployees, childRecord) : undefined;
+    return { statusCode: 0, data: {...data, ...{childRecord, childMessage, childEmployees}} };
 }
 
 async function getSearch(req) {
@@ -51,9 +69,24 @@ async function getSearch(req) {
     return { statusCode: 0, data: data };
 }
 
+// A category name (and a non-empty code) may exist only once.
+async function findDuplicate(name, code, exceptId) {
+    const notSelf = exceptId ? { NOT: { id: parseInt(exceptId) } } : {};
+    const trimmedName = String(name ?? "").trim();
+    const trimmedCode = String(code ?? "").trim();
+    if (trimmedName && await prisma.employeeCategory.findFirst({ where: { name: trimmedName, ...notSelf } })) {
+        return "Employee Category name already exists";
+    }
+    if (trimmedCode && await prisma.employeeCategory.findFirst({ where: { code: trimmedCode, ...notSelf } })) {
+        return "Employee Category code already exists";
+    }
+    return null;
+}
+
 async function create(body) {
     const { name, code,companyId } = await body
-    console.log(companyId,"companyId")
+    const duplicate = await findDuplicate(name, code);
+    if (duplicate) return { statusCode: 1, message: duplicate };
     const data = await prisma.employeeCategory.create({
         data: {
             name, code,
@@ -71,6 +104,8 @@ async function update(id, body) {
         }
     })
     if (!dataFound) return NoRecordFound("Employee Category");
+    const duplicate = await findDuplicate(name, code, id);
+    if (duplicate) return { statusCode: 1, message: duplicate };
     const data = await prisma.employeeCategory.update({
         where: {
             id: parseInt(id),
@@ -84,6 +119,8 @@ async function update(id, body) {
 };
 
 async function remove(id) {
+    const inUse = await prisma.employee.count({ where: { employeeCategoryId: parseInt(id) } });
+    if (inUse > 0) return { statusCode: 1, message: inUseMessage(await employeeNames(id), inUse) };
     const data = await prisma.employeeCategory.delete({
         where: {
             id: parseInt(id)

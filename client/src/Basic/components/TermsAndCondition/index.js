@@ -15,6 +15,7 @@ import {
     useUpdateTermsAndConditionsMutation,
     useDeleteTermsAndConditionsMutation,
 } from "../../../redux/services/TermsAndConditionsService"
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const MODEL = "Terms And Condition";
 
@@ -106,14 +107,14 @@ export default function Form() {
         }
     };
 
-    const saveData = () => {
+    const saveData = async () => {
         if (!validateData(data)) {
             toast.info("Please fill all required fields...!", {
                 position: "top-center",
             });
             return;
         }
-        if (!window.confirm("Are you sure save the details ...?")) {
+        if (!await confirmSave(Boolean(id))) {
 
             return;
         }
@@ -126,7 +127,7 @@ export default function Form() {
 
     const deleteData = async () => {
         if (id) {
-            if (!window.confirm("Are you sure to delete...?")) {
+            if (!await confirmDelete()) {
                 return;
             }
             try {

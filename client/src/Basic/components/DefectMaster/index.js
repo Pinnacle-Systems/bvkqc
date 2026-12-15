@@ -6,6 +6,7 @@ import {
   useDeleteDefectMutation,
   useGetDefectQuery,
   useGetDefectByIdQuery,
+  useLazyGetDefectByIdQuery,
   useUpdateDefectMutation,
 } from "../../../redux/services/DefectMasterService";
 import { useGetDefectGroupQuery } from "../../../redux/services/DefectGroupMasterService";
@@ -13,6 +14,7 @@ import { TextInput, Modal, ToggleButton, DropdownInput } from "../../../Inputs";
 import { statusDropdown } from "../../../Utils/DropdownData";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -24,7 +26,10 @@ const TABLE_COLUMNS = [
 
 const PARTIAL_SAVE_KEY = "partialDefectSaves";
 
-export default function Form() {
+// startNew / onClose / onSaved: optional, so other forms (Defect Correction Master) can open this same
+// Add New Defect modal (same fields, validation and save as here). Without them this is the normal
+// Defect Master screen.
+export default function Form({ startNew = false, onClose = null, onSaved = null }) {
   const [form, setForm] = useState(false);
   const [partialReportOpen, setPartialReportOpen] = useState(false);
   const [partialSaves, setPartialSaves] = useState([]);
@@ -83,6 +88,7 @@ export default function Form() {
   const [addData] = useAddDefectMutation();
   const [updateData] = useUpdateDefectMutation();
   const [removeData] = useDeleteDefectMutation();
+  const [fetchDefectById] = useLazyGetDefectByIdQuery();
 
   // Partial-save button is not exposed in the form UI (it was already commented out before).
   // eslint-disable-next-line no-unused-vars
@@ -172,6 +178,7 @@ export default function Form() {
         toast.error(result?.message || "Operation failed");
         return false;
       }
+      if (text === "Added" && onSaved && result?.data?.id) onSaved(result.data.id);
       onNew();
 
       if (partialId) {
@@ -193,7 +200,7 @@ export default function Form() {
       toast.error("Please fill all required fields...!");
       return;
     }
-    if (!window.confirm("Are you sure save the details ...?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     try {
       const success = id
@@ -206,26 +213,41 @@ export default function Form() {
       } else {
         setForm(false);
         setId("");
+        if (onClose) onClose();
       }
     } catch (error) {
       console.error("Save failed:", error);
     }
   };
 
-  const deleteData = async () => {
-    if (!id) return;
-    
+  // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
+  const deleteData = async (rowId = id) => {
+    if (!rowId) return;
+
     if (childRecord.current > 0) {
       toast.error("Cannot delete - child records exist");
       return;
     }
 
-    if (!window.confirm("Are you sure to delete...?")) {
+    // From the list the record isn't loaded, so check where the defect is used before confirming.
+    if (rowId !== id) {
+      try {
+        const res = await fetchDefectById(rowId).unwrap();
+        if (res?.data?.deleteBlockMessage) {
+          toast.error(res.data.deleteBlockMessage);
+          return;
+        }
+      } catch (error) {
+        console.error("Child record check failed:", error);
+      }
+    }
+
+    if (!await confirmDelete()) {
       return;
     }
-    
+
     try {
-      const deldata = await removeData(id).unwrap();
+      const deldata = await removeData(rowId).unwrap();
       if (deldata?.statusCode === 1) {
         toast.error(deldata?.message);
         return;
@@ -348,7 +370,14 @@ export default function Form() {
     setErrors({});
     setId("");
     setPartialId(null);
+    if (onClose) onClose();
   };
+
+  // Embedded use: open the Add New Defect modal as soon as the component mounts.
+  useEffect(() => {
+    if (startNew) onNew();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
 
   const modalTitle = !id
     ? "Add New Defect"
@@ -358,6 +387,7 @@ export default function Form() {
 
   return (
     <div onKeyDown={handleKeyDown} className="px-0">
+      {!startNew && (
       <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
         <h1 className="text-[17px] font-bold text-gray-800">Defect Master</h1>
         <div className="flex items-center">
@@ -380,6 +410,8 @@ export default function Form() {
           </button>
         </div>
       </div>
+      )}
+      {!startNew && (
       <div className="w-full">
         <CompactMasterTable
           columns={TABLE_COLUMNS}
@@ -388,8 +420,10 @@ export default function Form() {
           loading={isLoading || isFetching}
           setReadOnly={setReadOnly}
           deleteData={deleteData}
+          onDelete={deleteData}
         />
       </div>
+      )}
 
       {form && (
         <CompactMasterFormModal

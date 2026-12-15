@@ -6,6 +6,7 @@ import MastersForm from '../MastersForm/MastersForm';
 import { CheckBox, Modal, TextInput, ToggleButton } from '../../../Inputs';
 import { useAddColorMasterMutation, useDeleteColorMasterMutation, useGetColorMasterByIdQuery, useGetColorMasterQuery, useUpdateColorMasterMutation } from '../../../redux/uniformService/ColorMasterService';
 import { statusDropdown } from '../../../Utils/DropdownData';
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 
 
@@ -87,14 +88,14 @@ export default function Form() {
         }
     };
 
-    const saveData = () => {
+    const saveData = async () => {
         if (!validateData(data)) {
             toast.error("Please fill all required fields...!", {
                 position: "top-center",
             });
             return;
         }
-        if (!window.confirm("Are you sure save the details ...?")) {
+        if (!await confirmSave(Boolean(id))) {
             return;
         }
         if (id) {
@@ -106,7 +107,7 @@ export default function Form() {
 
     const deleteData = async () => {
         if (id) {
-            if (!window.confirm("Are you sure to delete...?")) {
+            if (!await confirmDelete()) {
                 return;
             }
             try {

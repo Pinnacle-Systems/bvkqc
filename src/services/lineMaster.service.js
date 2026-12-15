@@ -14,6 +14,26 @@ async function get(req) {
   return { statusCode: 0, data };
 }
 
+// A line is referenced by allocations, incharge/line lists and AQL inspections. Returns the
+// "cannot delete" message when it is in use, otherwise null.
+async function deleteBlockMessage(id) {
+  const lineMasterId = parseInt(id);
+  const where = { where: { lineMasterId } };
+  const [allocation, incharge, aql, sAql] = await Promise.all([
+    prisma.allocation.count(where),
+    prisma.inchargeLineListMaster.count(where),
+    prisma.aqlInspection.count(where),
+    prisma.sAqlInspection.count(where),
+  ]);
+  const used = [];
+  if (allocation) used.push(`Allocation (${allocation})`);
+  if (incharge) used.push(`Incharge Line List (${incharge})`);
+  if (aql) used.push(`AQL Inspection (${aql})`);
+  if (sAql) used.push(`Sample AQL Inspection (${sAql})`);
+  if (!used.length) return null;
+  return `Cannot delete this Line Master because it is currently associated with ${used.join(", ")}.`;
+}
+
 async function getOne(id) {
   const data = await prisma.lineMaster.findUnique({
     where: {

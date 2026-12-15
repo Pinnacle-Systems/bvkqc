@@ -54,4 +54,6 @@ export { default as InchargeLineListMaster } from "./LineAllocationInchargeMaste
 
 export { default as machine } from "./machine.route.js"
 export { default as menu } from "./menu.route.js"
+export { default as branchType } from "./branchType.route.js"
+export { default as currency } from "./currency.route.js"
 export { default as machineOilLeakage } from "./machineOilLeakage.route.js"

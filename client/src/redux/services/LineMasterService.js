@@ -94,6 +94,7 @@ const LineMasterApi = createApi({
 export const {
     useGetLineMasterQuery,
     useGetLineMasterByIdQuery,
+    useLazyGetLineMasterByIdQuery,
     useAddLineMasterMutation,
     useUpdateLineMasterMutation,
     useDeleteLineMasterMutation,

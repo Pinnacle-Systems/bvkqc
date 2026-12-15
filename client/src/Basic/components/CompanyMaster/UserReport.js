@@ -6,6 +6,7 @@ import 'react-toastify/dist/ReactToastify.css';
 
 import { useGetUserQuery} from "../../../redux/services/UsersMasterService";
 import Loader from '../Loader';
+import { confirmDelete } from "../../../ReusableComponents/ConfirmDialog";
 
 
 export default function UserReport({companyId, onNew}) {
@@ -14,8 +15,8 @@ export default function UserReport({companyId, onNew}) {
     const params = companyId? {companyId}:{companyId:0}
     const { data: allData, isLoading, isFetching } = useGetUserQuery({ params, searchParams: searchValue });
 
-    const deleteBranch = (id) => {
-        if (!window.confirm("Confirm delete....?")) {
+    const deleteBranch = async (id) => {
+        if (!await confirmDelete()) {
             return
         }
     }

@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { EditButtonOnly } from '../../../Buttons';
 import { prefixCategory } from '../../../Utils/DropdownData';
 import { useGetBranchByIdQuery, useUpdateBranchMutation} from '../../../redux/services/BranchMasterService';
+import { confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const BranchEmployeeIdSettingsNonGridForm = () => {
     const [branchName, setBranchName] = useState("");
@@ -51,7 +52,7 @@ const BranchEmployeeIdSettingsNonGridForm = () => {
         toast.info("Please fill all required fields...!", { position: "top-center" })
         return
       }
-      if (!window.confirm("Are you sure save the details ...?")) {
+      if (!await confirmSave(true)) {
         return
       }
       await update(data);

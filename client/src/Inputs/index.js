@@ -7,6 +7,7 @@ import "./index.css";
 import { FormControl, MenuItem, TextField } from "@mui/material";
 import { push } from "../redux/features/opentabs";
 import { useDispatch } from "react-redux";
+import { createPortal } from "react-dom";
 
 export const handleOnChange = (event, setValue) => {
   const inputValue = event.target.value;
@@ -20,17 +21,17 @@ export const handleOnChange = (event, setValue) => {
 
   setValue(
     valueBeforeCursor +
-      inputValue.slice(inputSelectionStart, inputSelectionEnd) +
-      valueAfterCursor
+    inputValue.slice(inputSelectionStart, inputSelectionEnd) +
+    valueAfterCursor
   );
 
   // Set the cursor position to the end of the input value
   setTimeout(() => {
     event.target.setSelectionRange(
       valueBeforeCursor.length +
-        inputValue.slice(inputSelectionStart, inputSelectionEnd).length,
+      inputValue.slice(inputSelectionStart, inputSelectionEnd).length,
       valueBeforeCursor.length +
-        inputValue.slice(inputSelectionStart, inputSelectionEnd).length
+      inputValue.slice(inputSelectionStart, inputSelectionEnd).length
     );
   });
 };
@@ -64,17 +65,17 @@ export const handleOnChangeforpassword = (event, setValue) => {
 
   setValue(
     valueBeforeCursor +
-      inputValue.slice(inputSelectionStart, inputSelectionEnd) +
-      valueAfterCursor
+    inputValue.slice(inputSelectionStart, inputSelectionEnd) +
+    valueAfterCursor
   );
 
   // Set the cursor position to the end of the input value
   setTimeout(() => {
     event.target.setSelectionRange(
       valueBeforeCursor.length +
-        inputValue.slice(inputSelectionStart, inputSelectionEnd).length,
+      inputValue.slice(inputSelectionStart, inputSelectionEnd).length,
       valueBeforeCursor.length +
-        inputValue.slice(inputSelectionStart, inputSelectionEnd).length
+      inputValue.slice(inputSelectionStart, inputSelectionEnd).length
     );
   });
 };
@@ -99,7 +100,7 @@ export const MultiSelectDropdown = ({
         className={`focus:outline-none  border border-gray-500 rounded text-black  ${inputClass}`}
         options={options}
         value={selected}
-        onChange={readOnly ? () => {} : setSelected}
+        onChange={readOnly ? () => { } : setSelected}
         labelledBy="Select"
         readOnly={readOnly}
       />
@@ -143,8 +144,8 @@ export const TextInput = ({
         className={`w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg
           focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500
           transition-all duration-150 shadow-sm
-          ${readOnly || disabled 
-            ? "bg-gray-100 text-gray-500 cursor-not-allowed" 
+          ${readOnly || disabled
+            ? "bg-gray-100 text-gray-500 cursor-not-allowed"
             : "bg-white hover:border-gray-400"}
           ${className}`}
       />
@@ -396,8 +397,8 @@ export const TextArea = ({
         className={`w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg
           focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500
           transition-all duration-150 shadow-sm resize-none
-          ${readOnly || disabled 
-            ? "bg-gray-100 text-gray-500 cursor-not-allowed" 
+          ${readOnly || disabled
+            ? "bg-gray-100 text-gray-500 cursor-not-allowed"
             : "bg-white hover:border-gray-400"}
           ${inputClass}`}
       ></textarea>
@@ -408,7 +409,7 @@ export const TextArea = ({
 
 export const DropdownInput = ({
   name,
-  beforeChange = () => {},
+  beforeChange = () => { },
   onBlur = null,
   options,
   value,
@@ -421,7 +422,7 @@ export const DropdownInput = ({
   clear = false,
   tabIndex = null,
   autoFocus = false,
-  width = "full", 
+  width = "full",
 }) => {
   const handleOnChange = (e) => {
     setValue(e.target.value);
@@ -445,8 +446,8 @@ export const DropdownInput = ({
         className={`w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg
           focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500
           transition-all duration-150 shadow-sm appearance-none
-          ${isDisabled 
-            ? "bg-gray-100 text-gray-500 cursor-not-allowed" 
+          ${isDisabled
+            ? "bg-gray-100 text-gray-500 cursor-not-allowed"
             : "bg-white hover:border-gray-400 cursor-pointer"}
           ${className}`}
         value={value}
@@ -460,8 +461,8 @@ export const DropdownInput = ({
           Select {name || "option"}
         </option>
         {options?.map((option, index) => (
-          <option 
-            key={index} 
+          <option
+            key={index}
             value={option.value}
             className="text-xs py-1" // Smaller option text
           >
@@ -475,7 +476,7 @@ export const DropdownInput = ({
 
 export const DropdownInputForm = ({
   name,
-  beforeChange = () => {},
+  beforeChange = () => { },
   onBlur = null,
   options,
   value,
@@ -689,9 +690,8 @@ export const DateInput = ({
     <div className="flex flex-col gap-1 w-full">
       <label
         htmlFor={name}
-        className={`text-xs font-medium text-gray-700 ${
-          required ? 'after:content-["*"] after:ml-0.5 after:text-red-500' : ""
-        }`}
+        className={`text-xs font-medium text-gray-700 ${required ? 'after:content-["*"] after:ml-0.5 after:text-red-500' : ""
+          }`}
       >
         {inputHead ?? name}
       </label>
@@ -905,7 +905,7 @@ export const DropdownWithSearch = ({
     });
 
     return () => {
-      dropDownElement.removeEventListener("keydown", () => {});
+      dropDownElement.removeEventListener("keydown", () => { });
     };
   }, [currentIndex]);
 
@@ -1071,7 +1071,7 @@ export const DropdownWithSearchNew = ({
     <div id={`dropdown${currentIndex}`} className={`${className} mb-2`}>
       {label && (
         <label className="block text-xs font-bold text-slate-700 mb-1">
-                 {required ? <RequiredLabel name={label} /> : `${label}`}
+          {required ? <RequiredLabel name={label} /> : `${label}`}
 
         </label>
       )}
@@ -1081,7 +1081,7 @@ export const DropdownWithSearchNew = ({
           focus:border-indigo-300 focus:outline-none transition-all duration-200
           hover:border-slate-400 ${readOnly || disabled ? "bg-slate-100" : ""
           } ${className}`}
-        
+
         // disabled={readOnly}
         readOnly={readOnly}
         value={value || ""}
@@ -1102,4 +1102,235 @@ export const DropdownWithSearchNew = ({
   );
 };
 
+
+// Searchable single-select with an optional "+ Add New ..." row above the options.
+// options: [{ show, value }]. The list opens below the field (above when there is no room),
+// is rendered in a portal so modal scroll areas never clip it, and filters in the browser.
+// Keyboard: Arrow Up/Down move, Enter picks, Escape closes, Tab closes.
+const SEARCH_LIST_MAX_HEIGHT = 192;
+const SEARCH_BOX_HEIGHT = 44;
+
+export const SearchableDropdown = ({
+  name,
+  options = [],
+  value,
+  setValue,
+  required = false,
+  readOnly = false,
+  disabled = false,
+  placeholder = "",
+  addNewLabel = "",
+  onAddNew = null,
+  width = "full",
+  className = "",
+  emptyMessage = "No results",
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [highlight, setHighlight] = useState(0);
+  const [pos, setPos] = useState({ top: 0, bottom: undefined, left: 0, width: 0, listMax: SEARCH_LIST_MAX_HEIGHT });
+  const buttonRef = useRef(null);
+  const panelRef = useRef(null);
+  const searchRef = useRef(null);
+  const listRef = useRef(null);
+
+  const isDisabled = readOnly || disabled;
+  const hasAddNew = Boolean(addNewLabel && onAddNew);
+  const selected = options.find((o) => String(o.value) === String(value));
+  const needle = search.trim().toLowerCase();
+  const filtered = options.filter((o) => String(o.show ?? "").toLowerCase().includes(needle));
+  // keyboard order: [+ Add New] then the filtered options
+  const offset = hasAddNew ? 1 : 0;
+  const itemCount = filtered.length + offset;
+
+  const updatePos = () => {
+    if (!buttonRef.current) return;
+    const rect = buttonRef.current.getBoundingClientRect();
+    const pad = 12;
+    const below = window.innerHeight - rect.bottom - pad;
+    const above = rect.top - pad;
+    const extra = SEARCH_BOX_HEIGHT + (hasAddNew ? 32 : 0);
+    const openUp = below < SEARCH_LIST_MAX_HEIGHT + extra && above > below;
+    setPos({
+      top: openUp ? undefined : rect.bottom + 2,
+      bottom: openUp ? window.innerHeight - rect.top + 2 : undefined,
+      left: rect.left,
+      width: rect.width,
+      listMax: Math.max(80, Math.min(SEARCH_LIST_MAX_HEIGHT, (openUp ? above : below) - extra)),
+    });
+  };
+
+  const close = (focusButton = false) => {
+    setIsOpen(false);
+    setSearch("");
+    if (focusButton) buttonRef.current?.focus();
+  };
+
+  const open = () => {
+    if (isDisabled) return;
+    updatePos();
+    const idx = filtered.findIndex((o) => String(o.value) === String(value));
+    setHighlight(idx >= 0 ? idx + offset : offset < itemCount ? offset : 0);
+    setIsOpen(true);
+  };
+
+  const pick = (option) => {
+    setValue(option.value);
+    close(true);
+  };
+
+  const addNew = () => {
+    const typed = search.trim();
+    close();
+    onAddNew(typed);
+  };
+
+  // focus the search box when the list opens
+  useEffect(() => {
+    if (isOpen) {
+      const t = setTimeout(() => searchRef.current?.focus(), 0);
+      return () => clearTimeout(t);
+    }
+  }, [isOpen]);
+
+  // outside click closes
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onDown = (e) => {
+      if (buttonRef.current?.contains(e.target) || panelRef.current?.contains(e.target)) return;
+      close();
+    };
+    const onMove = () => updatePos();
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("resize", onMove);
+    window.addEventListener("scroll", onMove, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("resize", onMove);
+      window.removeEventListener("scroll", onMove, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  // a new search restarts the highlight on the first match
+  useEffect(() => {
+    setHighlight(filtered.length ? offset : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+
+  useEffect(() => {
+    const el = listRef.current?.querySelector('[data-active="true"]');
+    if (el?.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+  }, [highlight, isOpen]);
+
+  const onPanelKeyDown = (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHighlight((h) => (itemCount ? (h + 1) % itemCount : 0));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlight((h) => (itemCount ? (h - 1 + itemCount) % itemCount : 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (hasAddNew && highlight === 0) addNew();
+      else if (filtered[highlight - offset]) pick(filtered[highlight - offset]);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close(true);
+    } else if (e.key === "Tab") {
+      close();
+    }
+  };
+
+  return (
+    <div className={`mb-3 ${width}`}>
+      {name && (
+        <label className="block text-xs font-medium text-gray-600 mb-1.5">
+          {required ? <RequiredLabel name={name} /> : name}
+        </label>
+      )}
+      <button
+        ref={buttonRef}
+        type="button"
+        disabled={isDisabled}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={() => (isOpen ? close() : open())}
+        onKeyDown={(e) => {
+          if (!isOpen && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            e.preventDefault();
+            open();
+          }
+        }}
+        className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-left border border-gray-300 rounded-lg
+          focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all duration-150 shadow-sm
+          ${isDisabled ? "bg-gray-100 text-gray-500 cursor-not-allowed" : "bg-white hover:border-gray-400 cursor-pointer"}
+          ${className}`}
+      >
+        <span className={`truncate ${selected ? "" : "text-gray-400"}`}>
+          {selected ? selected.show : placeholder || `Select ${name || "option"}`}
+        </span>
+        <svg className="h-3 w-3 shrink-0 text-gray-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+        </svg>
+      </button>
+
+      {isOpen &&
+        createPortal(
+          <div
+            ref={panelRef}
+            onKeyDown={onPanelKeyDown}
+            style={{ position: "fixed", top: pos.top, bottom: pos.bottom, left: pos.left, width: pos.width, zIndex: 10050 }}
+            className="bg-white border border-gray-300 rounded-md shadow-lg"
+          >
+            <div className="p-2">
+              <input
+                ref={searchRef}
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search..."
+                autoComplete="off"
+                className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+            <ul ref={listRef} role="listbox" style={{ maxHeight: pos.listMax }} className="overflow-y-auto pb-1">
+              {hasAddNew && (
+                <li
+                  data-active={highlight === 0}
+                  onMouseEnter={() => setHighlight(0)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={addNew}
+                  className={`px-3 py-1.5 text-xs font-semibold text-blue-600 cursor-pointer ${highlight === 0 ? "bg-blue-50" : ""}`}
+                >
+                  {addNewLabel}
+                </li>
+              )}
+              {filtered.length === 0 ? (
+                <li className="px-3 py-1.5 text-xs text-gray-500">{emptyMessage}</li>
+              ) : (
+                filtered.map((o, i) => (
+                  <li
+                    key={`${o.value}-${i}`}
+                    role="option"
+                    aria-selected={String(o.value) === String(value)}
+                    data-active={highlight === i + offset}
+                    onMouseEnter={() => setHighlight(i + offset)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pick(o)}
+                    className={`px-3 py-1.5 text-xs text-gray-800 cursor-pointer ${highlight === i + offset ? "bg-blue-50" : ""
+                      } ${String(o.value) === String(value) ? "font-semibold" : ""}`}
+                  >
+                    {o.show}
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+};
 export { default as DropdownInputWithSearchNew } from "./DropdownInputWithSearchNew";

@@ -11,6 +11,7 @@ import {
 } from '../../../redux/services/OprtaionMasterService';
 import secureLocalStorage from 'react-secure-storage';
 import { toast } from 'react-toastify';
+import { confirmDelete } from "../../../ReusableComponents/ConfirmDialog";
 
 const ExcelUploader = () => {
   const [data, setData] = useState([]);
@@ -182,7 +183,7 @@ const ExcelUploader = () => {
   };
 
   const handleDeleteOperation = async (operationId) => {
-    if (window.confirm("Are you sure you want to delete this operation?")) {
+    if (await confirmDelete()) {
       try {
         await deleteOperation({ id: operationId, byReference: true }).unwrap();
         toast.success("Operation deleted successfully!");

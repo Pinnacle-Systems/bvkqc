@@ -3,6 +3,7 @@ import secureLocalStorage from "react-secure-storage";
 import {
   useGetEmployeeCategoryQuery,
   useGetEmployeeCategoryByIdQuery,
+  useLazyGetEmployeeCategoryByIdQuery,
   useAddEmployeeCategoryMutation,
   useUpdateEmployeeCategoryMutation,
   useDeleteEmployeeCategoryMutation,
@@ -13,6 +14,7 @@ import { TextInput, Modal, ToggleButton } from "../../../Inputs";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
 import { statusDropdown } from "../../../Utils/DropdownData";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -67,6 +69,7 @@ export default function Form() {
   const [addData] = useAddEmployeeCategoryMutation();
   const [updateData] = useUpdateEmployeeCategoryMutation();
   const [removeData] = useDeleteEmployeeCategoryMutation();
+  const [fetchCategoryById] = useLazyGetEmployeeCategoryByIdQuery();
 
   // Partial-save button is not exposed in the compact form UI; kept for the saved-drafts report.
   // eslint-disable-next-line no-unused-vars
@@ -173,7 +176,7 @@ export default function Form() {
       toast.error("Please fill all required fields...!");
       return;
     }
-    if (!window.confirm("Are you sure save the details ...?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     const success = id
       ? await handleSubmitCustom(updateData, data, "Updated")
@@ -187,13 +190,33 @@ export default function Form() {
     }
   };
 
-  const deleteData = async () => {
-    if (id) {
-      if (!window.confirm("Are you sure to delete...?")) {
+  // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
+  const deleteData = async (rowId = id) => {
+    if (rowId) {
+      // From the list the record isn't loaded, so check for employees using it before confirming.
+      if (rowId !== id) {
+        try {
+          const res = await fetchCategoryById(rowId).unwrap();
+          const count = res?.data?.childRecord || 0;
+          if (count > 0) {
+            const names = res.data.childEmployees || [];
+            const more = count > names.length ? ` and ${count - names.length} more` : "";
+            toast.error(
+              names.length
+                ? `Cannot delete this Designation Master because it is currently associated with Employee: ${names.join(", ")}${more}.`
+                : "Cannot delete this Designation Master because it is currently associated with Employee records."
+            );
+            return;
+          }
+        } catch (error) {
+          console.error("Child record check failed:", error);
+        }
+      }
+      if (!await confirmDelete()) {
         return;
       }
       try {
-        const deldata = await removeData(id).unwrap();
+        const deldata = await removeData(rowId).unwrap();
         if (deldata?.statusCode == 1) {
           toast.error(deldata?.message);
           setForm(false);
@@ -355,6 +378,7 @@ export default function Form() {
             loading={isLoading || isFetching}
             setReadOnly={setReadOnly}
             deleteData={deleteData}
+            onDelete={deleteData}
           />
         </div>
 

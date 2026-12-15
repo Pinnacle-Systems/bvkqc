@@ -14,6 +14,7 @@ import { TextInput, CheckBox } from "../../../Inputs"
 import ReportTemplate from '../ReportTemplate';
 import { useGetPagesQuery } from '../../../redux/services/PageMasterService';
 import { TICK_ICON } from "../../../icons";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const MODEL = "Role Master";
 
@@ -114,12 +115,12 @@ export default function RoleMaster() {
         }
     }
 
-    const saveData = () => {
+    const saveData = async () => {
         if (!validateData(data)) {
             toast.info("Please fill all required fields...!", { position: "top-center" })
             return
         }
-        if (!window.confirm("Are you sure save the details ...?")) {
+        if (!await confirmSave(Boolean(id))) {
             return
         }
         if (id) {
@@ -131,7 +132,7 @@ export default function RoleMaster() {
 
     const deleteData = async () => {
         if (id) {
-            if (!window.confirm("Are you sure to delete...?")) {
+            if (!await confirmDelete()) {
                 return
             }
             try {

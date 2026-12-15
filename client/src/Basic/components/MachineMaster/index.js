@@ -15,6 +15,7 @@ import LineMaster from "../LineMaster";
 import { statusDropdown } from "../../../Utils/DropdownData";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -217,7 +218,7 @@ export default function Form({
       toast.error("Cannot delete - child records exist");
       return;
     }
-    if (!window.confirm("Are you sure to delete...?")) return;
+    if (!await confirmDelete()) return;
 
     try {
       const deldata = await removeData(targetId).unwrap();
@@ -414,8 +415,8 @@ export default function Form({
   const modalTitle = !id
     ? "Add New Machine"
     : readOnly
-    ? "View Machine"
-    : "Edit Machine";
+      ? "View Machine"
+      : "Edit Machine";
 
   return (
     <div onKeyDown={handleKeyDown} className="px-0">
@@ -437,6 +438,7 @@ export default function Form({
           loading={isLoading || isFetching}
           setReadOnly={setReadOnly}
           deleteData={deleteData}
+          onDelete={deleteData}
         />
       </div>
 

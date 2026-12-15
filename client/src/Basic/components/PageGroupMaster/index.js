@@ -12,6 +12,7 @@ import { toast } from "react-toastify";
 import { TextInput, CheckBox, DropdownInput } from "../../../Inputs";
 import ReportTemplate from "../ReportTemplate";
 import { pageType } from "../../../Utils/DropdownData"
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const MODEL = "Page Group Master";
 
@@ -78,14 +79,14 @@ export default function Form() {
     }
   };
 
-  const saveData = () => {
+  const saveData = async () => {
     if (!validateData(data)) {
       toast.info("Please fill all required fields...!", {
         position: "top-center",
       });
       return;
     }
-    if (!window.confirm("Are you sure save the details ...?")) {
+    if (!await confirmSave(Boolean(id))) {
       return;
     }
     if (id) {
@@ -97,7 +98,7 @@ export default function Form() {
 
   const deleteData = async () => {
     if (id) {
-      if (!window.confirm("Are you sure to delete...?")) {
+      if (!await confirmDelete()) {
         return;
       }
       try {

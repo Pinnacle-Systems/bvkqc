@@ -3,17 +3,20 @@ import secureLocalStorage from "react-secure-storage";
 import {
   useGetStateQuery,
   useGetStateByIdQuery,
+  useLazyGetStateByIdQuery,
   useAddStateMutation,
   useUpdateStateMutation,
   useDeleteStateMutation,
 } from "../../../redux/services/StateMasterService";
 import { useGetCountriesQuery } from "../../../redux/services/CountryMasterService";
 import { toast } from "react-toastify";
-import { TextInput, DropdownInput, ToggleButton, Modal } from "../../../Inputs";
+import { TextInput, SearchableDropdown, ToggleButton, Modal } from "../../../Inputs";
 import { dropDownListObject } from '../../../Utils/contructObject';
 import { useDispatch } from "react-redux";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
+import CountryMaster from "../CountryMaster";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -25,7 +28,13 @@ const TABLE_COLUMNS = [
 ];
 const PARTIAL_SAVE_KEY = "partialStateSaves";
 
-export default function Form() {
+/**
+ * State Master page. Optional props let other forms (City Master) reuse its "Add New State" modal:
+ *   startNew  open straight into the Add New State modal and hide the list page
+ *   onClose   called when that modal closes (any way)
+ *   onSaved   called with the new state's id after a state is added
+ */
+export default function Form({ startNew = false, onClose = null, onSaved = null }) {
   const [form, setForm] = useState(false);
   const [partialReportOpen, setPartialReportOpen] = useState(false);
   const [partialSaves, setPartialSaves] = useState([]);
@@ -36,6 +45,7 @@ export default function Form() {
   const [code, setCode] = useState("");
   const [active, setActive] = useState(true);
   const [country, setCountry] = useState("");
+  const [countryDialog, setCountryDialog] = useState(false);
   const [gstNo, setGstNo] = useState("");
 
   const childRecord = useRef(0);
@@ -59,8 +69,9 @@ export default function Form() {
     ),
   };
 
+  
   // API Queries
-  const { data: countriesList, isLoading: isCountryLoading } = useGetCountriesQuery({ params });
+  const { data: countriesList } = useGetCountriesQuery({ params });
   const { data: allData, isLoading, isFetching } = useGetStateQuery({ params, searchParams: "" });
   const { data: singleData, isFetching: isSingleFetching } = useGetStateByIdQuery(id, { skip: !id });
 
@@ -68,6 +79,7 @@ export default function Form() {
   const [addData] = useAddStateMutation();
   const [updateData] = useUpdateStateMutation();
   const [removeData] = useDeleteStateMutation();
+  const [fetchStateById] = useLazyGetStateByIdQuery();
 
   // Rows for the compact table: flatten the nested country name so it can be shown/filtered.
   const tableRows = useMemo(
@@ -190,6 +202,7 @@ export default function Form() {
         type: `countryMaster/invalidateTags`,
         payload: ['Countries'],
       });
+      if (text === "Added" && onSaved && result?.data?.id) onSaved(result.data.id);
       return true;
     } catch (error) {
       console.error("Error:", error);
@@ -203,7 +216,7 @@ export default function Form() {
       toast.error("Please fill all required fields (Name, Code, and Country)!");
       return;
     }
-    if (!window.confirm("Are you sure you want to save the details?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     const success = id
       ? await handleSubmitCustom(updateData, data, "Updated")
@@ -217,12 +230,13 @@ export default function Form() {
     }
   };
 
-  const deleteData = async () => {
-    if (id) {
-      if (!window.confirm("Are you sure you want to delete this state?")) return;
-      
+  // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
+  const deleteData = async (rowId = id) => {
+    if (rowId) {
+      if (!await confirmDelete()) return;
+
       try {
-        const result = await removeData(id).unwrap();
+        const result = await removeData(rowId).unwrap();
         if (result.statusCode === 1) {
           toast.error(result.message);
           return;
@@ -237,6 +251,38 @@ export default function Form() {
       } catch (error) {
         toast.error(error.data?.message || "Something went wrong");
       }
+    }
+  };
+
+  // Delete icon in the list: confirm right away, without opening the View State popup.
+  const deleteRow = async (rowId) => {
+    if (!rowId) return;
+
+    try {
+      const res = await fetchStateById(rowId).unwrap();
+      if (res?.data?.childRecord > 0) {
+        toast.error("Cannot delete - child records exist");
+        return;
+      }
+    } catch (error) {
+      console.error("Child record check failed:", error);
+    }
+
+    if (!await confirmDelete()) return;
+
+    try {
+      const result = await removeData(rowId).unwrap();
+      if (result.statusCode === 1) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success("Deleted Successfully");
+      dispatch({
+        type: `countryMaster/invalidateTags`,
+        payload: ['Countries'],
+      });
+    } catch (error) {
+      toast.error(error.data?.message || "Something went wrong");
     }
   };
 
@@ -264,7 +310,14 @@ export default function Form() {
     setForm(false);
     setId("");
     setPartialId(null);
+    if (onClose) onClose();
   };
+
+  // Embedded use: open the Add New State modal as soon as the component mounts.
+  useEffect(() => {
+    if (startNew) onNew();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
 
   const onDataClick = (id) => {
     setId(id);
@@ -369,6 +422,7 @@ export default function Form() {
 
   return (
     <div onKeyDown={handleKeyDown} className="px-0">
+      {!startNew && (
       <div className="w-full flex justify-between mb-2 my-2 bg-white mx-1 p-2 items-center">
         <h1 className="text-[17px] font-bold text-gray-800">State Master</h1>
         <div className="flex items-center">
@@ -388,8 +442,10 @@ export default function Form() {
           </button>
         </div>
       </div>
+      )}
 
       <div className="w-full flex items-start">
+        {!startNew && (
         <div className="w-full">
           <CompactMasterTable
             columns={TABLE_COLUMNS}
@@ -398,8 +454,10 @@ export default function Form() {
             loading={isLoading || isFetching}
             setReadOnly={setReadOnly}
             deleteData={deleteData}
+            onDelete={deleteRow}
           />
         </div>
+        )}
 
         {form && (
           <CompactMasterFormModal
@@ -442,10 +500,13 @@ export default function Form() {
                   readOnly={readOnly}
                   disabled={childRecord.current > 0}
                 />
-                <DropdownInput
+                <SearchableDropdown
                   name="Country"
+                  placeholder="Select Country"
+                  addNewLabel="+ Add New Country"
+                  onAddNew={() => setCountryDialog(true)}
                   options={dropDownListObject(
-                    id ? countriesList?.data : countriesList?.data?.filter(item => item.active),
+                    (id ? countriesList?.data : countriesList?.data?.filter(item => item.active)) || [],
                     "name",
                     "id"
                   )}
@@ -454,7 +515,6 @@ export default function Form() {
                   required={true}
                   readOnly={readOnly}
                   disabled={childRecord.current > 0}
-                  loading={isCountryLoading}
                 />
               </div>
               <div>
@@ -470,6 +530,14 @@ export default function Form() {
                 />
               </div>
             </div>
+            {/* the real Country master "Add New Country" modal, opened on top of this form */}
+            {countryDialog && (
+              <CountryMaster
+                startNew
+                onClose={() => setCountryDialog(false)}
+                onSaved={(newCountryId) => setCountry(newCountryId)}
+              />
+            )}
           </CompactMasterFormModal>
         )}
       </div>
