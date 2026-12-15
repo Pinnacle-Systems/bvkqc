@@ -16,6 +16,7 @@ import { useDispatch } from "react-redux";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
 import CountryMaster from "../CountryMaster";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -68,6 +69,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
     ),
   };
 
+  
   // API Queries
   const { data: countriesList } = useGetCountriesQuery({ params });
   const { data: allData, isLoading, isFetching } = useGetStateQuery({ params, searchParams: "" });
@@ -214,7 +216,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
       toast.error("Please fill all required fields (Name, Code, and Country)!");
       return;
     }
-    if (!window.confirm("Are you sure you want to save the details?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     const success = id
       ? await handleSubmitCustom(updateData, data, "Updated")
@@ -231,7 +233,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
   const deleteData = async (rowId = id) => {
     if (rowId) {
-      if (!window.confirm("Are you sure you want to delete this state?")) return;
+      if (!await confirmDelete()) return;
 
       try {
         const result = await removeData(rowId).unwrap();
@@ -266,7 +268,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
       console.error("Child record check failed:", error);
     }
 
-    if (!window.confirm("Are you sure you want to delete this state?")) return;
+    if (!await confirmDelete()) return;
 
     try {
       const result = await removeData(rowId).unwrap();

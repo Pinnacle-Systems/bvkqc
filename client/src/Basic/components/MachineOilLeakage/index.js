@@ -7,6 +7,7 @@ import {
   useSaveMonthlyOilLeakageMutation,
 } from "../../../redux/services/MachineOilLeakageService";
 import Loader from "../Loader";
+import { confirmAction, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 // Status codes are stored as-is; keep in step with STATUSES in machineOilLeakage.service.js.
 // mark/cell: what a day cell shows, like the marks on the paper Oil Maintenance Report.
@@ -192,7 +193,7 @@ export default function MachineOilLeakage() {
     applyEdits(edits);
   };
 
-  const changeMonth = (newMonth) => {
+  const changeMonth = async (newMonth) => {
     if (!newMonth || newMonth === month) return;
     if (newMonth > currentMonth) {
       toast.error("Future months cannot be entered");
@@ -200,7 +201,7 @@ export default function MachineOilLeakage() {
     }
     if (
       unsavedCount > 0 &&
-      !window.confirm(`${unsavedCount} unsaved change(s) will be lost. Continue?`)
+      !await confirmAction({ type: "warning", message: `${unsavedCount} unsaved change(s) will be lost. Continue?`, confirmText: "Yes, Continue" })
     ) {
       return;
     }
@@ -213,7 +214,7 @@ export default function MachineOilLeakage() {
       toast.info("No changes to save");
       return;
     }
-    if (!window.confirm("Are you sure save the details ...?")) return;
+    if (!await confirmSave(false)) return;
 
     try {
       // Only changed cells are sent, so another user's entries for the same month are not overwritten.
@@ -235,9 +236,9 @@ export default function MachineOilLeakage() {
     }
   };
 
-  const discardChanges = () => {
+  const discardChanges = async () => {
     if (unsavedCount === 0) return;
-    if (!window.confirm("Discard all unsaved changes?")) return;
+    if (!await confirmAction({ type: "warning", message: "Discard all unsaved changes?", confirmText: "Yes, Discard" })) return;
     setChanges({});
   };
 

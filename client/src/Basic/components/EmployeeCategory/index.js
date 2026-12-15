@@ -36,7 +36,6 @@ export default function EmployeeCategory({ startNew = false, onClose = null, onS
       modalWidthClass="w-[620px]"
       api={api}
       rowDelete
-      deleteMessage="Are you sure you want to delete this Employee Category Master?"
       startNew={startNew}
       onClose={onClose}
       onSaved={onSaved}

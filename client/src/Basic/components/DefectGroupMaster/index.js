@@ -12,6 +12,7 @@ import { TextInput, Modal, ToggleButton } from "../../../Inputs";
 import { statusDropdown } from "../../../Utils/DropdownData";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 82, type: "sno" },
@@ -33,7 +34,6 @@ export default function DefectGroupMaster() {
   const [code, setCode] = useState("");
   const [active, setActive] = useState(true);
   const [errors, setErrors] = useState({});
-  const [searchValue, setSearchValue] = useState("");
   const childRecord = useRef(0);
 
   useEffect(() => {
@@ -57,7 +57,7 @@ export default function DefectGroupMaster() {
     data: allData,
     isLoading,
     isFetching,
-  } = useGetDefectGroupQuery({ params, searchParams: searchValue });
+  } = useGetDefectGroupQuery({ params, searchParams: "" });
 
   const {
     data: singleData,
@@ -178,7 +178,7 @@ export default function DefectGroupMaster() {
       toast.error("Please fill all required fields...!");
       return;
     }
-    if (!window.confirm("Are you sure save the details ...?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     try {
       const success = id
@@ -197,20 +197,22 @@ export default function DefectGroupMaster() {
     }
   };
 
-  const deleteData = async () => {
-    if (!id) return;
-    
+  // rowId comes from the list's Delete icon; the form's Delete button uses the open record's id.
+  // (The server also refuses to delete a group that still has defects.)
+  const deleteData = async (rowId = id) => {
+    if (!rowId) return;
+
     if (childRecord.current > 0) {
       toast.error("Cannot delete - defects exist under this group");
       return;
     }
 
-    if (!window.confirm("Are you sure to delete...?")) {
+    if (!await confirmDelete()) {
       return;
     }
-    
+
     try {
-      const deldata = await removeData(id).unwrap();
+      const deldata = await removeData(rowId).unwrap();
       if (deldata?.statusCode === 1) {
         toast.error(deldata?.message);
         return;
@@ -225,10 +227,9 @@ export default function DefectGroupMaster() {
   };
 
   const handleKeyDown = (event) => {
-    let charCode = String.fromCharCode(event.which).toLowerCase();
-    if ((event.ctrlKey || event.metaKey) && charCode === "s") {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
-      saveData();
+      if (form && !readOnly) saveData();
     }
   };
 
@@ -237,7 +238,6 @@ export default function DefectGroupMaster() {
     setPartialId(null);
     setReadOnly(false);
     setForm(true);
-    setSearchValue("");
     setName("");
     setCode("");
     setActive(true);
@@ -367,14 +367,12 @@ export default function DefectGroupMaster() {
         <div className="w-full">
           <CompactMasterTable
             columns={TABLE_COLUMNS}
-            apiSearchKey="name"
-            searchValue={searchValue}
-            setSearchValue={setSearchValue}
             onDataClick={onDataClick}
             data={allData?.data}
             loading={isLoading || isFetching}
             setReadOnly={setReadOnly}
             deleteData={deleteData}
+            onDelete={deleteData}
           />
         </div>
 

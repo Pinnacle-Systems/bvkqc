@@ -29,7 +29,6 @@ export default function BranchTypeMaster({ startNew = false, onClose = null, onS
       showCode={false}
       api={api}
       rowDelete
-      deleteMessage="Are you sure you want to delete this Branch Type?"
       startNew={startNew}
       onClose={onClose}
       onSaved={onSaved}

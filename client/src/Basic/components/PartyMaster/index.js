@@ -38,6 +38,7 @@ import { useGetBranchTypeQuery } from "../../../redux/services/BranchTypeService
 import { toast } from "react-toastify";
 
 import GarmentBranchForm from "./GarmentBranchForm.jsx";
+import { confirmDelete } from "../../../ReusableComponents/ConfirmDialog";
 
 // Add Party form: card-based sections (3 columns on large screens, stacked on small ones)
 const CARD_CLASS = "bg-white p-3 rounded-md border border-gray-200";
@@ -516,7 +517,7 @@ export default function Form({ partyId, onCloseForm }) {
   // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
   const deleteData = async (rowId = id) => {
     if (rowId) {
-      if (!window.confirm("Are you sure you want to delete this PartyMaster?")) {
+      if (!await confirmDelete()) {
         return;
       }
       try {

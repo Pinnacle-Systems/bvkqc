@@ -8,6 +8,7 @@ import { statusDropdown } from "../../../Utils/DropdownData";
 import Mastertable from "../MasterTable/Mastertable";
 import MastersForm from "../MastersForm/MastersForm";
 import { toast } from "react-toastify";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 
 
@@ -67,14 +68,14 @@ export default function ExcessQty(){
         active,
          id,qty
     }
-        const saveData = () => {
+        const saveData = async () => {
             console.log("hit")
             if (!validateOneActiveFinYear(data?.active)) {
                 toast.error("Only one Excess % Can  be active...!", { position: "top-center" })
                 return
             }
            
-            if (!window.confirm("Are you sure save the details ...?")) {
+            if (!await confirmSave(Boolean(id))) {
                 return
             }
             if (id) {
@@ -86,7 +87,7 @@ export default function ExcessQty(){
 
           const deleteData = async () => {
             if (id) {
-              if (!window.confirm("Are you sure to delete...?")) {
+              if (!await confirmDelete()) {
                 return
               }
               try {

@@ -14,6 +14,7 @@ import { TextInput, Modal, ToggleButton, DropdownInput } from "../../../Inputs";
 import { statusDropdown } from "../../../Utils/DropdownData";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -199,7 +200,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
       toast.error("Please fill all required fields...!");
       return;
     }
-    if (!window.confirm("Are you sure save the details ...?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     try {
       const success = id
@@ -241,7 +242,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
       }
     }
 
-    if (!window.confirm("Are you sure you want to delete this Defect Master?")) {
+    if (!await confirmDelete()) {
       return;
     }
 

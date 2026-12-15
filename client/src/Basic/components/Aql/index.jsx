@@ -6,6 +6,7 @@ import Mastertable from '../MasterTable/MaterTable1.jsx';
 import { toast } from 'react-toastify';
 import Modal from '../../../UiComponents/Modal/index.js'; 
 import { useGetLineMasterQuery } from "../../../redux/services/LineMasterService";
+import { confirmAction, confirmDelete } from "../../../ReusableComponents/ConfirmDialog";
 
 
 const Aql = () => {
@@ -370,8 +371,8 @@ const Aql = () => {
     setCheckValues(initialCheckValues);
   };
 
-  const handleReset = () => {
-    if (window.confirm('Are you sure you want to reset the form? All unsaved data will be lost.')) {
+  const handleReset = async () => {
+    if (await confirmAction({ type: "warning", message: 'Are you sure you want to reset the form? All unsaved data will be lost.', confirmText: "Yes, Reset" })) {
       secureLocalStorage.removeItem(storageKey);
       setFormData({
         before: {
@@ -589,9 +590,9 @@ const Aql = () => {
 
   };
 
-  const toggleAyanCondition = () => {
+  const toggleAyanCondition = async () => {
     if (formStatus.isDirty) {
-      if (!window.confirm('You have unsaved changes. Switching ayan condition will lose your changes. Continue?')) {
+      if (!await confirmAction({ type: "warning", message: 'You have unsaved changes. Switching ayan condition will lose your changes. Continue?', confirmText: "Yes, Continue" })) {
         return;
       }
     }
@@ -888,7 +889,7 @@ const Aql = () => {
   };
   const deleteData = async () => {
     if (deleteId) {
-      if (!window.confirm("Are you sure to delete this inspection?")) {
+      if (!await confirmDelete()) {
         return;
       }
       try {
@@ -904,9 +905,9 @@ const Aql = () => {
       }
     }
   };
-  const handleCancel = () => {
+  const handleCancel = async () => {
     if (formStatus.isDirty) {
-      if (!window.confirm('You have unsaved changes. Are you sure you want to cancel?')) {
+      if (!await confirmAction({ type: "warning", message: 'You have unsaved changes. Are you sure you want to cancel?', confirmText: "Yes, Continue" })) {
         return;
       }
     }

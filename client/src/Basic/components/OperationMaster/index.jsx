@@ -45,7 +45,6 @@ export default function OperationMaster() {
       entity="Operation"
       api={api}
       rowDelete
-      deleteMessage="Are you sure you want to delete this Operation Master?"
       headerExtra={
         <button
           onClick={() => setImportMode(true)}

@@ -5,6 +5,7 @@ import { TextInput, ToggleButton } from "../../../Inputs";
 import { statusDropdown } from "../../../Utils/DropdownData";
 import CompactMasterTable from "./CompactMasterTable";
 import CompactMasterFormModal from "./CompactMasterFormModal";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -36,7 +37,6 @@ const TABLE_COLUMNS = [
  *                    masters whose long title would wrap the header buttons
  *   rowDelete      set true so the list's Delete icon confirms and deletes directly, without
  *                  opening the View popup (default false: the old behaviour)
- *   deleteMessage  text of the delete confirmation (default "Are you sure to delete...?")
  *   startNew / onClose / onSaved
  *                let another form reuse the Add New modal: startNew opens it straight away
  *                and hides the list page, onClose runs when the modal closes, onSaved(id)
@@ -55,7 +55,6 @@ export default function NameCodeMaster({
   companyKey = "userCompanyId",
   modalWidthClass,
   rowDelete = false,
-  deleteMessage = "Are you sure to delete...?",
   startNew = false,
   onClose = null,
   onSaved = null,
@@ -167,7 +166,7 @@ export default function NameCodeMaster({
       toast.error("Please fill all required fields...!");
       return;
     }
-    if (!window.confirm("Are you sure save the details ...?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     const success = id
       ? await submit(updateData, "Updated")
@@ -202,7 +201,7 @@ export default function NameCodeMaster({
         console.error("Child record check failed:", error);
       }
     }
-    if (!window.confirm(deleteMessage)) return;
+    if (!await confirmDelete()) return;
 
     try {
       const deldata = await removeData(deleteId).unwrap();

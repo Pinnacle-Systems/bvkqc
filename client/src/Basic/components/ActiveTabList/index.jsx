@@ -49,6 +49,7 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
   const tabs = {
     "PAGE MASTER": <PageMaster />,
     "DEFECT GROUP MASTER": <DefectGroupMaster />,
+    "DEFECT GROUP": <DefectGroupMaster />,
     "DEFECT MASTER": <DefectMaster />,
     "DEFECT CORRECTION": <DefectCorrectionmaster />,
     "COMPANY MASTER": <CompanyMaster />,

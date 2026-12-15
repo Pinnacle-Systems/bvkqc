@@ -26,7 +26,6 @@ export default function CurrencyMaster() {
       nameLabel="Currency Name"
       api={api}
       rowDelete
-      deleteMessage="Are you sure you want to delete this Currency Master?"
     />
   );
 }

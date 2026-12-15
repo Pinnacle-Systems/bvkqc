@@ -14,6 +14,7 @@ import ReportTemplate from "../../../Basic/components/ReportTemplate";
 import TaxTemplateGrid from "./TaxTemplateGrid";
 import { TextInput, CheckBox } from "../../../Inputs";
 import { useDispatch } from "react-redux";
+import { confirmDelete } from "../../../ReusableComponents/ConfirmDialog";
 
 const MODEL = "Tax Template Master";
 
@@ -116,7 +117,7 @@ export default function Form() {
 
     const deleteData = async () => {
         if (id) {
-            if (!window.confirm("Are you sure to delete...?")) {
+            if (!await confirmDelete()) {
                 return;
             }
             try {

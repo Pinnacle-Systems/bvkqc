@@ -55,6 +55,7 @@ import {
 import Mastertable from "../MasterTable/Mastertable";
 import imageDefault from "../../../assets/default-dp.png";
 import { useGetBranchQuery } from "../../../redux/services/BranchMasterService";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 const MODEL = "Employee Master";
 export default function Form() {
   const [view, setView] = useState("table");
@@ -362,7 +363,7 @@ export default function Form() {
   };
   const saveDataandExit = async (exitAfterSave = false) => {
    
-      if (!window.confirm("Are you sure save the details ...?")) return;
+      if (!await confirmSave(Boolean(id))) return;
   
       try {
         if (id) {
@@ -385,7 +386,7 @@ export default function Form() {
   // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
   const deleteData = async (rowId = id) => {
     if (rowId) {
-      if (!window.confirm("Are you sure you want to delete this Employee Master?")) {
+      if (!await confirmDelete()) {
         return;
       }
       try {

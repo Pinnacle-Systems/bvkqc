@@ -7,6 +7,7 @@ import { isHoliday } from './helper';
 import { useCallback } from 'react';
 import { useAddHolidaysCalenderMutation, useDeleteHolidaysCalenderMutation, useUpdateHolidaysCalenderMutation } from '../../../../src/redux/services/HolidaysServices';
 import { useEffect } from 'react';
+import { confirmDelete } from "../../../ReusableComponents/ConfirmDialog";
 
 const HolidayEntryModalForm = ({ holidays, selectedDate, onClose, setSelectedDate }) => {
   const [id, setId] = useState("")
@@ -52,7 +53,7 @@ const HolidayEntryModalForm = ({ holidays, selectedDate, onClose, setSelectedDat
 
   const handleDelete = async () => {
     if (id) {
-      if (!window.confirm("Are you sure to delete...?")) {
+      if (!await confirmDelete()) {
         return;
       }
       try {

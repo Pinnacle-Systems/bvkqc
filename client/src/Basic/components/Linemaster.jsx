@@ -15,6 +15,7 @@ import CompactMasterTable from "./CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "./CompactMaster/CompactMasterFormModal";
 import { TextInput, ToggleButton, DropdownInput } from "../../Inputs";
 import { statusDropdown } from "../../Utils/DropdownData";
+import { confirmDelete, confirmSave } from "../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -159,7 +160,7 @@ export default function LineMaster() {
       toast.error("Please fill all required fields...!");
       return;
     }
-    if (!window.confirm("Are you sure you want to save?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     const success = id
       ? await handleApiCall(updateData, data, "Updated successfully")
@@ -192,7 +193,7 @@ export default function LineMaster() {
       }
     }
 
-    if (!window.confirm("Are you sure you want to delete this Line Master?")) return;
+    if (!await confirmDelete()) return;
 
     try {
       const result = await removeData(idToDelete).unwrap();

@@ -12,6 +12,7 @@ import { TextInput, ToggleButton } from "../../../Inputs";
 import { statusDropdown } from "../../../Utils/DropdownData";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -121,7 +122,7 @@ export default function Form() {
       toast.error("Please fill all required fields...!");
       return;
     }
-    if (!window.confirm("Are you sure save the details ...?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     const success = id
       ? await submit(updateData, "Updated")
@@ -139,7 +140,7 @@ export default function Form() {
       toast.error("Cannot delete - child records exist");
       return;
     }
-    if (!window.confirm("Are you sure to delete...?")) return;
+    if (!await confirmDelete()) return;
 
     try {
       const deldata = await removeData(rowId).unwrap();

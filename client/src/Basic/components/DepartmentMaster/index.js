@@ -13,6 +13,7 @@ import { TextInput, ToggleButton } from "../../../Inputs";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
 import { statusDropdown } from "../../../Utils/DropdownData";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -112,7 +113,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
       toast.error("Please fill all required fields...!");
       return;
     }
-    if (!window.confirm("Are you sure save the details ...?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     const success = id
       ? await handleSubmitCustom(updateData, data, "Updated")
@@ -141,7 +142,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
           console.error("Child record check failed:", error);
         }
       }
-      if (!window.confirm("Are you sure you want to delete this Department Master?")) {
+      if (!await confirmDelete()) {
         return;
       }
       try {
