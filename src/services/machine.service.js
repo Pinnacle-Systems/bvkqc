@@ -12,13 +12,27 @@ const toCompanyId = (value) => {
 // Same response shape as the other masters: { statusCode: 0, data } / { statusCode: 1, message }
 const fail = (message) => ({ statusCode: 1, message });
 
+// Line shown next to each machine in lists and pickers.
+const withLine = { Line: { select: { id: true, lineNo: true, lineName: true } } };
+
+// The line must exist; returns its id, or a fail() response.
+async function checkLine(lineId) {
+    const id = toCompanyId(lineId);
+    if (id === undefined) return { error: fail("Line is required") };
+    const line = await prisma.lineMaster.findUnique({ where: { id }, select: { id: true } });
+    if (!line) return { error: fail("Line Record Not Found") };
+    return { id };
+}
+
 async function get(req) {
-    const { companyId, active } = req.query
+    const { companyId, active, lineId } = req.query
     const data = await prisma.machineMaster.findMany({
         where: {
             companyId: toCompanyId(companyId),
             active: active ? active === "true" : undefined,
+            lineId: toCompanyId(lineId),
         },
+        include: withLine,
         orderBy: { id: "asc" },
     });
     return { statusCode: 0, data: await withChildRecordFlag(data, prisma.machineMaster, ["MachineOilLeakage"]) };
@@ -26,7 +40,8 @@ async function get(req) {
 
 async function getOne(id) {
     const data = await prisma.machineMaster.findUnique({
-        where: { id: parseInt(id) }
+        where: { id: parseInt(id) },
+        include: withLine,
     })
     if (!data) return NoRecordFound("Machine");
     return { statusCode: 0, data };
@@ -34,29 +49,33 @@ async function getOne(id) {
 
 async function getSearch(req) {
     const { searchKey } = req.params
-    const { companyId, active } = req.query
+    const { companyId, active, lineId } = req.query
     const data = await prisma.machineMaster.findMany({
         where: {
             companyId: toCompanyId(companyId),
             active: active ? active === "true" : undefined,
+            lineId: toCompanyId(lineId),
             OR: [
                 { name: { contains: searchKey } },
                 { code: { contains: searchKey } },
             ],
         },
+        include: withLine,
         orderBy: { id: "asc" },
     })
     return { statusCode: 0, data: await withChildRecordFlag(data, prisma.machineMaster, ["MachineOilLeakage"]) };
 }
 
 async function create(body) {
-    const { name, code, active, companyId } = body
+    const { name, code, active, companyId, lineId } = body
     const cleanName = String(name ?? "").trim();
     const cleanCode = String(code ?? "").trim();
     const company = toCompanyId(companyId);
 
     if (!cleanName || !cleanCode) return fail("Name and Code are required");
     if (company === undefined) return fail("Company is required");
+    const line = await checkLine(lineId);
+    if (line.error) return line.error;
 
     const duplicate = await prisma.machineMaster.findFirst({
         where: { companyId: company, code: cleanCode },
@@ -69,13 +88,14 @@ async function create(body) {
             code: cleanCode,
             active: active === undefined ? true : Boolean(active),
             companyId: company,
+            lineId: line.id,
         }
     })
     return { statusCode: 0, data };
 }
 
 async function update(id, body) {
-    const { name, code, active } = body
+    const { name, code, active, lineId } = body
     const dataFound = await prisma.machineMaster.findUnique({
         where: { id: parseInt(id) }
     })
@@ -84,6 +104,8 @@ async function update(id, body) {
     const cleanName = String(name ?? "").trim();
     const cleanCode = String(code ?? "").trim();
     if (!cleanName || !cleanCode) return fail("Name and Code are required");
+    const line = await checkLine(lineId);
+    if (line.error) return line.error;
 
     // Duplicate check ignores the record being edited.
     const duplicate = await prisma.machineMaster.findFirst({
@@ -101,12 +123,16 @@ async function update(id, body) {
             name: cleanName,
             code: cleanCode,
             active: active === undefined ? dataFound.active : Boolean(active),
+            lineId: line.id,
         },
     })
     return { statusCode: 0, data };
 }
 
 async function remove(id) {
+    // Entries keep their machine; editing a machine stays allowed, deleting it does not.
+    const entries = await prisma.machineOilLeakage.count({ where: { machineId: parseInt(id) } });
+    if (entries > 0) return fail("Cannot delete: this machine has oil leakage entries");
     const data = await prisma.machineMaster.delete({
         where: { id: parseInt(id) },
     })

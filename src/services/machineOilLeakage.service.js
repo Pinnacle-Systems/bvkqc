@@ -19,6 +19,13 @@ const toReportDate = (value) => {
     return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
+// Today as UTC midnight, matching toReportDate. Uses the server's own calendar day, so run
+// the server in the plant's timezone (e.g. TZ=Asia/Kolkata) if it is not already.
+const todayReportDate = () => {
+    const now = new Date();
+    return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+}
+
 // "YYYY-MM" -> { year, month (1-12), start, end, daysInMonth }, all in UTC.
 const toMonthRange = (value) => {
     const match = /^(\d{4})-(\d{2})$/.exec(String(value ?? ""));
@@ -33,10 +40,12 @@ const toMonthRange = (value) => {
 }
 
 // Every active machine, plus inactive ones that already have an entry in the period.
-function machinesFor(company, entries) {
+// line: only that line's machines (undefined = every line).
+function machinesFor(company, entries, line) {
     return prisma.machineMaster.findMany({
         where: {
             companyId: company,
+            lineId: line,
             OR: [
                 { active: true },
                 { id: { in: [...new Set(entries.map((e) => e.machineId))] } },
@@ -52,6 +61,12 @@ function machinesFor(company, entries) {
 async function writeEntries(company, user, entries) {
     for (const { status } of entries) {
         if (status && !STATUSES.includes(status)) return fail(`Invalid status "${status}"`);
+    }
+
+    // Days after today cannot be checked yet.
+    const today = todayReportDate();
+    if (entries.some(({ reportDate }) => reportDate > today)) {
+        return fail("Future dates cannot be entered");
     }
 
     // Only this company's machines may be written.
@@ -132,18 +147,24 @@ async function saveDaily(body) {
 
 // One month's sheet, like the paper Oil Maintenance Report: each machine with its saved
 // status per day of the month. days: { [day]: { status, updatedAt, updatedBy } }
+// lineId (optional): only the machines on that line.
 async function getMonthly(req) {
-    const { companyId, month } = req.query
+    const { companyId, month, lineId } = req.query
     const company = toInt(companyId);
     const range = toMonthRange(month);
+    const line = toInt(lineId);
     if (company === undefined) return fail("Company is required");
     if (!range) return fail("Valid month is required");
 
     const entries = await prisma.machineOilLeakage.findMany({
-        where: { companyId: company, reportDate: { gte: range.start, lt: range.end } },
+        where: {
+            companyId: company,
+            reportDate: { gte: range.start, lt: range.end },
+            Machine: line === undefined ? undefined : { lineId: line },
+        },
         include: { User: { select: { username: true } } },
     });
-    const machines = await machinesFor(company, entries);
+    const machines = await machinesFor(company, entries, line);
 
     const daysByMachine = new Map();
     for (const e of entries) {
@@ -163,7 +184,7 @@ async function getMonthly(req) {
         days: daysByMachine.get(m.id) ?? {},
     }));
 
-    return { statusCode: 0, data: { month, daysInMonth: range.daysInMonth, rows } };
+    return { statusCode: 0, data: { month, lineId: line ?? null, daysInMonth: range.daysInMonth, rows } };
 }
 
 // body: { companyId, userId, month: "YYYY-MM", items: [{ machineId, day, status }] }
@@ -190,7 +211,7 @@ async function saveMonthly(body) {
 
     const error = await writeEntries(company, toInt(userId), entries);
     if (error) return error;
-    return getMonthly({ query: { companyId: company, month } });
+    return getMonthly({ query: { companyId: company, month, lineId: body.lineId } });
 }
 
 export {

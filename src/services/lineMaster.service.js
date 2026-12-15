@@ -7,7 +7,7 @@ const prisma = new PrismaClient();
 async function get(req) {
   const { companyId } = req.query;
   const data = await prisma.lineMaster.findMany({
- 
+
     include: {
       Company: true,
     },
@@ -42,10 +42,12 @@ async function getOne(id) {
     },
     include: {
       Company: true,
+      _count: { select: { MachineOilLeakage: true } },
     },
   });
   if (!data) return NoRecordFound("Line Master");
-  return { statusCode: 0, data: { ...data, deleteBlockMessage: await deleteBlockMessage(id) } };
+  const { _count, ...line } = data;
+  return { statusCode: 0, data: { ...line, machineCount: _count.MachineMaster } };
 }
 
 async function getSearch(req) {
@@ -123,7 +125,7 @@ async function create(body) {
       helperQty,
       OperationQty: operatorQty,
       active,
-      Branch: branchId ? {connect: {id: parseInt(branchId)}}: undefined,
+      Branch: branchId ? { connect: { id: parseInt(branchId) } } : undefined,
       Company: companyId
         ? { connect: { id: parseInt(companyId) } }
         : undefined,
@@ -170,7 +172,7 @@ async function update(id, body) {
       helperQty,
       OperationQty: operatorQty,
       active,
-      Branch: branchId ? {connect: {id: parseInt(branchId)}}: undefined,
+      Branch: branchId ? { connect: { id: parseInt(branchId) } } : undefined,
       Company: companyId ? { connect: { id: parseInt(companyId) } } : undefined,
       Employee: empId ? { connect: { id: parseInt(empId) } } : undefined,
     },
@@ -180,8 +182,10 @@ async function update(id, body) {
 }
 
 async function remove(id) {
-  const blocked = await deleteBlockMessage(id);
-  if (blocked) return fail(blocked);
+  const machines = await prisma.machineMaster.count({ where: { lineId: parseInt(id) } });
+  if (machines > 0) {
+    return fail(`Cannot delete: ${machines} machine${machines > 1 ? "s are" : " is"} on this line`);
+  }
   const data = await prisma.lineMaster.delete({
     where: {
       id: parseInt(id),

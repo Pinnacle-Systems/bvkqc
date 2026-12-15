@@ -21,17 +21,17 @@ export const handleOnChange = (event, setValue) => {
 
   setValue(
     valueBeforeCursor +
-      inputValue.slice(inputSelectionStart, inputSelectionEnd) +
-      valueAfterCursor
+    inputValue.slice(inputSelectionStart, inputSelectionEnd) +
+    valueAfterCursor
   );
 
   // Set the cursor position to the end of the input value
   setTimeout(() => {
     event.target.setSelectionRange(
       valueBeforeCursor.length +
-        inputValue.slice(inputSelectionStart, inputSelectionEnd).length,
+      inputValue.slice(inputSelectionStart, inputSelectionEnd).length,
       valueBeforeCursor.length +
-        inputValue.slice(inputSelectionStart, inputSelectionEnd).length
+      inputValue.slice(inputSelectionStart, inputSelectionEnd).length
     );
   });
 };
@@ -65,17 +65,17 @@ export const handleOnChangeforpassword = (event, setValue) => {
 
   setValue(
     valueBeforeCursor +
-      inputValue.slice(inputSelectionStart, inputSelectionEnd) +
-      valueAfterCursor
+    inputValue.slice(inputSelectionStart, inputSelectionEnd) +
+    valueAfterCursor
   );
 
   // Set the cursor position to the end of the input value
   setTimeout(() => {
     event.target.setSelectionRange(
       valueBeforeCursor.length +
-        inputValue.slice(inputSelectionStart, inputSelectionEnd).length,
+      inputValue.slice(inputSelectionStart, inputSelectionEnd).length,
       valueBeforeCursor.length +
-        inputValue.slice(inputSelectionStart, inputSelectionEnd).length
+      inputValue.slice(inputSelectionStart, inputSelectionEnd).length
     );
   });
 };
@@ -100,7 +100,7 @@ export const MultiSelectDropdown = ({
         className={`focus:outline-none  border border-gray-500 rounded text-black  ${inputClass}`}
         options={options}
         value={selected}
-        onChange={readOnly ? () => {} : setSelected}
+        onChange={readOnly ? () => { } : setSelected}
         labelledBy="Select"
         readOnly={readOnly}
       />
@@ -144,8 +144,8 @@ export const TextInput = ({
         className={`w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg
           focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500
           transition-all duration-150 shadow-sm
-          ${readOnly || disabled 
-            ? "bg-gray-100 text-gray-500 cursor-not-allowed" 
+          ${readOnly || disabled
+            ? "bg-gray-100 text-gray-500 cursor-not-allowed"
             : "bg-white hover:border-gray-400"}
           ${className}`}
       />
@@ -397,8 +397,8 @@ export const TextArea = ({
         className={`w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg
           focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500
           transition-all duration-150 shadow-sm resize-none
-          ${readOnly || disabled 
-            ? "bg-gray-100 text-gray-500 cursor-not-allowed" 
+          ${readOnly || disabled
+            ? "bg-gray-100 text-gray-500 cursor-not-allowed"
             : "bg-white hover:border-gray-400"}
           ${inputClass}`}
       ></textarea>
@@ -409,7 +409,7 @@ export const TextArea = ({
 
 export const DropdownInput = ({
   name,
-  beforeChange = () => {},
+  beforeChange = () => { },
   onBlur = null,
   options,
   value,
@@ -422,7 +422,7 @@ export const DropdownInput = ({
   clear = false,
   tabIndex = null,
   autoFocus = false,
-  width = "full", 
+  width = "full",
 }) => {
   const handleOnChange = (e) => {
     setValue(e.target.value);
@@ -446,8 +446,8 @@ export const DropdownInput = ({
         className={`w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg
           focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500
           transition-all duration-150 shadow-sm appearance-none
-          ${isDisabled 
-            ? "bg-gray-100 text-gray-500 cursor-not-allowed" 
+          ${isDisabled
+            ? "bg-gray-100 text-gray-500 cursor-not-allowed"
             : "bg-white hover:border-gray-400 cursor-pointer"}
           ${className}`}
         value={value}
@@ -461,8 +461,8 @@ export const DropdownInput = ({
           Select {name || "option"}
         </option>
         {options?.map((option, index) => (
-          <option 
-            key={index} 
+          <option
+            key={index}
             value={option.value}
             className="text-xs py-1" // Smaller option text
           >
@@ -476,7 +476,7 @@ export const DropdownInput = ({
 
 export const DropdownInputForm = ({
   name,
-  beforeChange = () => {},
+  beforeChange = () => { },
   onBlur = null,
   options,
   value,
@@ -690,9 +690,8 @@ export const DateInput = ({
     <div className="flex flex-col gap-1 w-full">
       <label
         htmlFor={name}
-        className={`text-xs font-medium text-gray-700 ${
-          required ? 'after:content-["*"] after:ml-0.5 after:text-red-500' : ""
-        }`}
+        className={`text-xs font-medium text-gray-700 ${required ? 'after:content-["*"] after:ml-0.5 after:text-red-500' : ""
+          }`}
       >
         {inputHead ?? name}
       </label>
@@ -906,7 +905,7 @@ export const DropdownWithSearch = ({
     });
 
     return () => {
-      dropDownElement.removeEventListener("keydown", () => {});
+      dropDownElement.removeEventListener("keydown", () => { });
     };
   }, [currentIndex]);
 
@@ -1072,7 +1071,7 @@ export const DropdownWithSearchNew = ({
     <div id={`dropdown${currentIndex}`} className={`${className} mb-2`}>
       {label && (
         <label className="block text-xs font-bold text-slate-700 mb-1">
-                 {required ? <RequiredLabel name={label} /> : `${label}`}
+          {required ? <RequiredLabel name={label} /> : `${label}`}
 
         </label>
       )}
@@ -1082,7 +1081,7 @@ export const DropdownWithSearchNew = ({
           focus:border-indigo-300 focus:outline-none transition-all duration-200
           hover:border-slate-400 ${readOnly || disabled ? "bg-slate-100" : ""
           } ${className}`}
-        
+
         // disabled={readOnly}
         readOnly={readOnly}
         value={value || ""}
@@ -1320,9 +1319,8 @@ export const SearchableDropdown = ({
                     onMouseEnter={() => setHighlight(i + offset)}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pick(o)}
-                    className={`px-3 py-1.5 text-xs text-gray-800 cursor-pointer ${
-                      highlight === i + offset ? "bg-blue-50" : ""
-                    } ${String(o.value) === String(value) ? "font-semibold" : ""}`}
+                    className={`px-3 py-1.5 text-xs text-gray-800 cursor-pointer ${highlight === i + offset ? "bg-blue-50" : ""
+                      } ${String(o.value) === String(value) ? "font-semibold" : ""}`}
                   >
                     {o.show}
                   </li>
@@ -1335,3 +1333,4 @@ export const SearchableDropdown = ({
     </div>
   );
 };
+export { default as DropdownInputWithSearchNew } from "./DropdownInputWithSearchNew";
