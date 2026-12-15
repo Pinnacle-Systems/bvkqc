@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from "react";
+import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import secureLocalStorage from "react-secure-storage";
 import {
   useGetEmployeeQuery,
@@ -47,12 +47,11 @@ import {
   ChevronRight,
   LayoutGrid,
   Mail,
-  Plus,
   Search,
   Table,
   X,
 } from "lucide-react";
-import Mastertable from "../MasterTable/Mastertable";
+import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import imageDefault from "../../../assets/default-dp.png";
 import { useGetBranchQuery } from "../../../redux/services/BranchMasterService";
 import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
@@ -476,26 +475,25 @@ export default function Form() {
     setId(id);
     setForm(true);
   }
-  const tableHeaders = [
-    "S.NO",
-    "Employee Id",
-    "Employee name",
-    "Employee Category",
-    "Gender",
-    "Contact",
-    "Email",
-    "Employee status",
+  // Same compact list table as Machine Master. Every column filters in the header row.
+  const TABLE_COLUMNS = [
+    { key: "sno", header: "S.No", width: 60, type: "sno" },
+    { key: "regNo", header: "Employee Id", width: 130, type: "text", searchable: true },
+    { key: "name", header: "Employee name", width: 220, type: "text", searchable: true },
+    { key: "categoryName", header: "Employee Category", width: 190, type: "text", searchable: true },
+    { key: "gender", header: "Gender", width: 90, type: "text", searchable: true },
+    { key: "mobile", header: "Contact", width: 130, type: "text", searchable: true },
+    { key: "email", header: "Email", width: 280, type: "text", searchable: true },
+    { key: "active", header: "Employee status", width: 110, type: "status" },
   ];
-  const tableDataNames = [
-    "index+1",
-    "dataObj.regNo",
-    "dataObj.name",
-    "dataObj?.EmployeeCategory?.name",
-    "dataObj?.gender",
-    "dataObj?.mobile",
-    "dataObj?.email",
-    "dataObj.active ? ACTIVE : INACTIVE",
-  ];
+  const tableData = useMemo(
+    () =>
+      allData?.data?.map((employee) => ({
+        ...employee,
+        categoryName: employee?.EmployeeCategory?.name || "",
+      })),
+    [allData]
+  );
   const submitLeavingForm = () => {
     console.log("sdfsdfsdfsdf");
     if (id) {
@@ -538,68 +536,61 @@ export default function Form() {
  
   console.log(data,"data")
   return (
-    <div onKeyDown={handleKeyDown} className="p-1 ">
+    <div onKeyDown={handleKeyDown} className="px-0">
       {/* Header Section */}
-      <div className="w-full flex bg-white p-1 justify-between  items-center">
-        <h1 className="text-2xl font-bold text-gray-800">
-          Employee Master
-        </h1>
-        <div className="flex items-center gap-4">
+      <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
+        <h1 className="text-[17px] font-bold text-gray-800">Employee Master</h1>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setView("table")}
+              className={`px-2 py-1 rounded text-[13px] flex items-center gap-1 ${
+                view === "table"
+                  ? "bg-indigo-100 text-indigo-600"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`}
+            >
+              <Table size={14} />
+              Table
+            </button>
+            <button
+              onClick={() => setView("card")}
+              className={`px-2 py-1 rounded text-[13px] flex items-center gap-1 ${
+                view === "card"
+                  ? "bg-indigo-100 text-indigo-600"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`}
+            >
+              <LayoutGrid size={14} />
+              Cards
+            </button>
+          </div>
           <button
             onClick={() => {
               setForm(true);
               onNew();
               setNewForm(true);
             }}
-            className="bg-white border text-xs border-indigo-600 text-indigo-600 hover:bg-indigo-700 hover:text-white text-sm px-4 py-1 rounded-md shadow transition-colors duration-200 flex items-center gap-2"
+            className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
           >
-            <Plus size={16} />
-            Add New Employee
+            + Add New Employee
           </button>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setView("table")}
-              className={`px-3 py-1 rounded-md text-xs flex items-center gap-1 ${
-                view === "table"
-                  ? "bg-indigo-100 text-indigo-600"
-                  : "text-gray-600 hover:bg-gray-100"
-              }`}
-            >
-              <Table size={16} />
-              Table
-            </button>
-            <button
-              onClick={() => setView("card")}
-              className={`px-3 py-1 rounded-md text-xs flex items-center gap-1 ${
-                view === "card"
-                  ? "bg-indigo-100 text-indigo-600"
-                  : "text-gray-600 hover:bg-gray-100"
-              }`}
-            >
-              <LayoutGrid size={16} />
-              Cards
-            </button>
-          </div>
         </div>
       </div>
 
-      <div className="bg-[f1f1f0] rounded-xl shadow overflow-hidden">
-        <div className="pt-2">
+      <div className="w-full">
           {view === "table" ? (
-            <Mastertable
-              header={`Employees list`}
-              searchValue={searchValue}
-              setSearchValue={setSearchValue}
+            <CompactMasterTable
+              columns={TABLE_COLUMNS}
               onDataClick={onDataClick}
-              tableHeaders={tableHeaders}
-              tableDataNames={tableDataNames}
-              data={allData?.data}
+              data={tableData}
+              loading={isLoading || isFetching}
               setReadOnly={setReadOnly}
               deleteData={deleteData}
               onDelete={deleteData}
             />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-1">
               {allData?.data?.map((employee, index) => (
                 <div
                   key={index}
@@ -667,13 +658,12 @@ export default function Form() {
               ))}
             </div>
           )}
-        </div>
       </div>
    {form && (
   <Modal
     isOpen={form}
     form={form}
-    widthClass={"w-[95%] max-w-6xl h-[85vh]"} 
+    widthClass={"w-[95vw] max-w-[95vw] h-[87vh] max-h-[87vh]"}
     onClose={() => {
       setForm(false);
       setErrors({});

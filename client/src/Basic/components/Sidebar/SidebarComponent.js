@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import secureLocalStorage from "react-secure-storage";
 import { push } from "../../../redux/features/opentabs";
-import { Building2, BriefcaseBusiness, Coins, LayoutGrid, Search } from "lucide-react";
+import { Building2, BriefcaseBusiness, Coins, FolderKanban, LayoutGrid, Search, Workflow } from "lucide-react";
 import country from "./images/flag.png";
 import employee from "./images/employee.png";
 import state from "./images/map.png";
@@ -45,6 +45,9 @@ const LUCIDE_ICON_MAP = {
   "CURRENCY MASTER": { Icon: Coins, color: "text-amber-500" },
   "BRANCH TYPE": { Icon: Building2, color: "text-indigo-500" },
   "DESIGNATION MASTER": { Icon: BriefcaseBusiness, color: "text-teal-600" },
+  "DEFECT GROUP": { Icon: FolderKanban, color: "text-rose-500" },
+  "DEFECT GROUP MASTER": { Icon: FolderKanban, color: "text-rose-500" },
+  "PROCESS MASTER": { Icon: Workflow, color: "text-violet-500" },
 };
 
 // Display-label overrides only (keeps the current tile text); every other label comes from Page.name.

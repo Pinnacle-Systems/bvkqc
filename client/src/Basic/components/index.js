@@ -38,6 +38,7 @@ export { default as Sidebar } from "./Sidebar";
 export {default as HomePage} from "./Dashboard"
 export { default as LocationMaster } from "./LocationMaster";
 export { default as MachineMaster } from "./MachineMaster";
+export { default as ProcessMaster } from "./ProcessMaster";
 export { default as MachineOilLeakage } from "./MachineOilLeakage";
 export { default as GridTable } from "./GridTable";
 export { default as Role } from "./RoleMaster";

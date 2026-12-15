@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { ChevronLeft, ChevronRight, LayoutDashboard, PanelLeftClose, PanelRightClose, Settings, Table, UserRoundPen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileBarChart, LayoutDashboard, PanelLeftClose, PanelRightClose, Settings, Table, UserRoundPen } from 'lucide-react';
 import './Sidebar.css';
 import secureLocalStorage from 'react-secure-storage';
 import { ArrowRightCircle, ArrowLeftCircle } from "lucide-react";
@@ -23,6 +23,7 @@ const Sidebar = ({ isOpen, setIsOpen, isMainDropdownOpen, setIsMainDropdownOpen 
   const skipMenu = !isAdmin && !roleId;
   const mastersMenu = useGetMenuQuery({ type: "Masters", roleId, isAdmin }, { skip: skipMenu });
   const transactionsMenu = useGetMenuQuery({ type: "Transactions", roleId, isAdmin }, { skip: skipMenu });
+  const reportsMenu = useGetMenuQuery({ type: "Reports", roleId, isAdmin }, { skip: skipMenu });
 
   const headers = [
     {
@@ -34,6 +35,11 @@ const Sidebar = ({ isOpen, setIsOpen, isMainDropdownOpen, setIsMainDropdownOpen 
       heading: 'Transactions',
       logo: <PanelLeftClose size={24} />,
       menu: transactionsMenu,
+    },
+    {
+      heading: 'Reports',
+      logo: <FileBarChart size={24} />,
+      menu: reportsMenu,
     },
   ]
 
