@@ -53,7 +53,7 @@ const GlobalSearch = ({ pages = [] }) => {
         placeholder="Global Search..."
         className="w-full pl-3 pr-8 py-1 text-xs text-gray-700 bg-white rounded-full border border-gray-200 outline-none focus:ring-1 focus:ring-indigo-400 transition-all"
       />
-      <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+      <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-black pointer-events-none" />
 
       {open && (
         <ul className="absolute left-0 top-full mt-1 w-full min-w-[220px] max-h-[260px] overflow-y-auto bg-white border border-gray-200 rounded-md shadow-lg z-50 py-1">
