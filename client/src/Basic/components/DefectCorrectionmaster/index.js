@@ -2,7 +2,6 @@ import React, { useEffect, useState, useRef, useCallback, useMemo } from "react"
 import secureLocalStorage from "react-secure-storage";
 import {   useGetdefectCorrectionQuery,
   useGetdefectCorrectionByIdQuery,
-  useLazyGetdefectCorrectionByIdQuery,
   useAdddefectCorrectionMutation,
   useUpdatedefectCorrectionMutation,
   useDeletedefectCorrectionMutation,} from "../../../redux/services/DefectCorrectionMasterService";
@@ -59,14 +58,13 @@ export default function Form() {
 
   // API Queries
   const { data: defectList } = useGetDefectQuery({ params });
-  const { data: allData, isLoading, isFetching } = useGetdefectCorrectionQuery({ params, searchParams: "" });
+  const { data: allData, isLoading, isFetching } = useGetdefectCorrectionQuery({ params, searchParams: "" }, { refetchOnMountOrArgChange: true });
   const { data: singleData, isFetching: isSingleFetching } = useGetdefectCorrectionByIdQuery(id, { skip: !id });
 
   // API Mutations
   const [addData] = useAdddefectCorrectionMutation();
   const [updateData] = useUpdatedefectCorrectionMutation();
   const [removeData] = useDeletedefectCorrectionMutation();
-  const [fetchCorrectionById] = useLazyGetdefectCorrectionByIdQuery();
 
   // Flatten the nested defect name so the compact table can show and filter it.
   const tableRows = useMemo(
@@ -209,18 +207,7 @@ export default function Form() {
   // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
   const deleteData = async (rowId = id) => {
     if (rowId) {
-      // From the list the record isn't loaded, so check where it is used before confirming.
-      if (rowId !== id) {
-        try {
-          const res = await fetchCorrectionById(rowId).unwrap();
-          if (res?.data?.deleteBlockMessage) {
-            toast.error(res.data.deleteBlockMessage);
-            return;
-          }
-        } catch (error) {
-          console.error("Child record check failed:", error);
-        }
-      }
+      // No child-record call from the list: hasChildRecords on the list rows disables the Delete icon.
       if (!await confirmDelete()) return;
 
       try {

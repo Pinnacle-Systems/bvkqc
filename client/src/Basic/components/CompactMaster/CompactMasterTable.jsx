@@ -260,11 +260,25 @@ const CompactMasterTable = ({
                           <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
                         </svg>
                       </button>
+                      {/* A list API that sends hasChildRecords lets us block Delete up front (no per-click check).
+                          The tooltip sits on the wrapper because a disabled button gets no hover events. */}
+                      <span className={`relative inline-flex ${row.hasChildRecords ? "group" : ""}`}>
+                      {row.hasChildRecords && (
+                        <span
+                          role="tooltip"
+                          className="pointer-events-none absolute right-full top-1/2 z-30 mr-2 -translate-y-1/2 whitespace-nowrap rounded bg-gray-900 px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
+                        >
+                          Cannot delete. Child records exist.
+                        </span>
+                      )}
                       <button
                         type="button"
-                        title="Delete"
+                        title={row.hasChildRecords ? undefined : "Delete"}
+                        disabled={Boolean(row.hasChildRecords)}
+                        aria-label={row.hasChildRecords ? "Delete (disabled: child records exist)" : "Delete"}
                         onClick={(e) => {
                           e.stopPropagation();
+                          if (row.hasChildRecords) return;
                           // Masters that provide onDelete delete straight from the row (no View popup).
                           if (onDelete) {
                             onDelete(row.id);
@@ -273,7 +287,11 @@ const CompactMasterTable = ({
                           onDataClick(row.id);
                           deleteData();
                         }}
-                        className="text-red-800 hover:text-red-900"
+                        className={
+                          row.hasChildRecords
+                            ? "text-red-800 opacity-40 cursor-not-allowed"
+                            : "text-red-800 hover:text-red-900"
+                        }
                       >
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -288,6 +306,7 @@ const CompactMasterTable = ({
                           />
                         </svg>
                       </button>
+                      </span>
                     </div>
                   </td>
                 </tr>

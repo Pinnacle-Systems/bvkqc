@@ -6,7 +6,6 @@ import {
   useDeleteDefectMutation,
   useGetDefectQuery,
   useGetDefectByIdQuery,
-  useLazyGetDefectByIdQuery,
   useUpdateDefectMutation,
 } from "../../../redux/services/DefectMasterService";
 import { useGetDefectGroupQuery } from "../../../redux/services/DefectGroupMasterService";
@@ -66,7 +65,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
     data: allData,
     isLoading,
     isFetching,
-  } = useGetDefectQuery({ params, searchParams: "" });
+  } = useGetDefectQuery({ params, searchParams: "" }, { refetchOnMountOrArgChange: true });
 
   const {
     data: singleData,
@@ -90,7 +89,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   const [addData] = useAddDefectMutation();
   const [updateData] = useUpdateDefectMutation();
   const [removeData] = useDeleteDefectMutation();
-  const [fetchDefectById] = useLazyGetDefectByIdQuery();
 
   // Partial-save button is not exposed in the form UI (it was already commented out before).
   // eslint-disable-next-line no-unused-vars
@@ -231,19 +229,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
       return;
     }
 
-    // From the list the record isn't loaded, so check where the defect is used before confirming.
-    if (rowId !== id) {
-      try {
-        const res = await fetchDefectById(rowId).unwrap();
-        if (res?.data?.deleteBlockMessage) {
-          toast.error(res.data.deleteBlockMessage);
-          return;
-        }
-      } catch (error) {
-        console.error("Child record check failed:", error);
-      }
-    }
-
+    // No child-record call from the list: hasChildRecords on the list rows disables the Delete icon.
     if (!await confirmDelete()) {
       return;
     }

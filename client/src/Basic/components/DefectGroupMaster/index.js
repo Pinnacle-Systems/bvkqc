@@ -60,7 +60,7 @@ export default function DefectGroupMaster({ startNew = false, onClose = null, on
     data: allData,
     isLoading,
     isFetching,
-  } = useGetDefectGroupQuery({ params, searchParams: "" });
+  } = useGetDefectGroupQuery({ params, searchParams: "" }, { refetchOnMountOrArgChange: true });
 
   const {
     data: singleData,

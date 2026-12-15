@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client'
+import { withChildRecordFlag } from './childRecords.js';
 
 const prisma = new PrismaClient()
 
@@ -19,7 +20,7 @@ async function get(req) {
         where: { active: active === undefined ? undefined : active === "true" },
         orderBy: { name: "asc" },
     });
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.branchType, ["Party"]) };
 }
 
 async function getOne(id) {

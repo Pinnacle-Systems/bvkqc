@@ -40,7 +40,7 @@ export default function Form() {
     data: allData,
     isLoading,
     isFetching,
-  } = useGetMachineQuery({ params, searchParams: "" });
+  } = useGetMachineQuery({ params, searchParams: "" }, { refetchOnMountOrArgChange: true });
 
   const {
     data: singleData,

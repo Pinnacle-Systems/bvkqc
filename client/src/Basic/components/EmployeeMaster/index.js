@@ -143,7 +143,7 @@ export default function Form() {
     data: allData,
     isLoading,
     isFetching,
-  } = useGetEmployeeQuery({ params, searchParams: searchValue });
+  } = useGetEmployeeQuery({ params, searchParams: searchValue }, { refetchOnMountOrArgChange: true });
 
   const isCurrentEmployeeDoctor = (employeeCategory) =>
     employeeCategoryList.data
