@@ -6,6 +6,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import  toasterTrigger  from "../../../Utils/toastTrigger";
 import secureLocalStorage from "react-secure-storage";
 import {useUpdateUserMutation, useGetUserByIdQuery} from "../../../redux/services/UsersMasterService";
+import { confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 
 export default function AccountInfo() {
@@ -33,12 +34,12 @@ export default function AccountInfo() {
         return false;
     }
 
-    const saveData = () => {
+    const saveData = async () => {
         if (!validateData(data)) {
             toast.info("Please fill all required fields...!", { position: "top-center" })
             return
         }
-        if (!window.confirm("Are you sure save the details ...?")) {
+        if (!await confirmSave(true)) {
             return
         }
         updateData(data);

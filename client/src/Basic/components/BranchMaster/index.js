@@ -12,6 +12,7 @@ import FormReport from "../FormReportTemplate";
 import { toast } from "react-toastify"
 import { TextInput, CheckBox, DisabledInput, TextArea } from "../../../Inputs"
 import ReportTemplate from '../ReportTemplate';
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const MODEL = "Branch Master";
 
@@ -82,12 +83,12 @@ export default function BranchMaster({ companyCode, setBranchForm }) {
         }
     }
 
-    const saveData = () => {
+    const saveData = async () => {
         if (!validateData(data)) {
             toast.info("Please fill all required fields...!", { position: "top-center" })
             return
         }
-        if (!window.confirm("Are you sure save the details ...?")) {
+        if (!await confirmSave(Boolean(id))) {
             return
         }
         if (id) {
@@ -99,7 +100,7 @@ export default function BranchMaster({ companyCode, setBranchForm }) {
 
     const deleteData = async () => {
         if (id) {
-            if (!window.confirm("Are you sure to delete...?")) {
+            if (!await confirmDelete()) {
                 return
             }
             try {

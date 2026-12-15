@@ -17,6 +17,7 @@ export { default as PageMaster } from "./PageMaster";
 export { default as CityMaster } from "./CityMaster";
 export { default as DepartmentMaster } from "./DepartmentMaster";
 export { default as EmployeeCategoryMaster } from "./EmployeeCategoryMaster";
+export { default as EmployeeCategory } from "./EmployeeCategory";
 export { default as FinYearMaster } from "./FinYearMaster";
 export { default as UserAndRolesMaster } from "./UserAndRolesMaster";
 export { default as AccountSettings } from "./AccountSettings";
@@ -44,4 +45,5 @@ export {default as Allocation} from "./Allocation";
 export { default as Aql} from "./Aql"
 export { default as InchargeLineListMaster} from "./InchargeLineListMaster"
 export {default as OperationMaster} from "./OperationMaster"
+export { default as BranchTypeMaster } from "./BranchTypeMaster";
 export {default as SevenPointReport } from "./Seven"

@@ -77,6 +77,7 @@ const Home = () => {
                 profile={profile}
                 setProfile={setProfile}
                 setLogout={setLogout}
+                setIsGlobalOpen={setIsGlobalOpen}
               />
               <Sidebar
                 isOpen={isOpen}
@@ -95,6 +96,7 @@ const Home = () => {
                 profile={profile}
                 setProfile={setProfile}
                 setLogout={setLogout}
+                setIsGlobalOpen={setIsGlobalOpen}
               />
                <Sidebar
                 isOpen={isOpen}

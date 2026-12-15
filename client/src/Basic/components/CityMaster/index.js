@@ -10,28 +10,38 @@ import {
 import { useGetStateQuery } from "../../../redux/services/StateMasterService";
 
 import { toast } from "react-toastify";
-import { TextInput, DropdownInput, ToggleButton } from "../../../Inputs";
-import { dropDownListObject } from "../../../Utils/contructObject";
+import { TextInput, SearchableDropdown, ToggleButton } from "../../../Inputs";
+import StateMaster from "../StateMaster";
 import { useDispatch } from "react-redux";
 import { statusDropdown } from "../../../Utils/DropdownData";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
   { key: "name", header: "City Name", width: 200, type: "text", searchable: true },
+  { key: "code", header: "Code", width: 110, type: "text", searchable: true },
   { key: "stateName", header: "State", width: 170, type: "text", searchable: true },
   { key: "countryName", header: "Country", width: 150, type: "text", searchable: true },
   { key: "active", header: "Status", width: 97, type: "status" },
 ];
 
-export default function Form() {
+/**
+ * City Master page. Optional props let other forms reuse its "Add New City" modal:
+ *   startNew  open straight into the Add New City modal and hide the list page
+ *   onClose   called when that modal closes (any way)
+ *   onSaved   called with the new city's id after a city is added
+ */
+export default function Form({ startNew = false, onClose = null, onSaved = null }) {
   const [form, setForm] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
   const [id, setId] = useState("");
   const [name, setName] = useState("");
+  const [code, setCode] = useState("");
   const [active, setActive] = useState(true);
   const [state, setState] = useState("");
+  const [stateDialog, setStateDialog] = useState(false);
 
   const childRecord = useRef(0);
   const dispatch = useDispatch();
@@ -41,7 +51,7 @@ export default function Form() {
       sessionStorage.getItem("sessionId") + "userCompanyId"
     ),
   };
-  const { data: stateList, isLoading: isStateLoading } = useGetStateQuery({ params });
+  const { data: stateList } = useGetStateQuery({ params });
   const { data: allData, isLoading, isFetching } = useGetCityQuery({ params, searchParams: "" });
 
   const {
@@ -59,12 +69,14 @@ export default function Form() {
       if (!id) {
         setReadOnly(false);
         setName("");
+        setCode("");
         setActive(true);
         setState("");
         childRecord.current = 0;
       } else {
         setReadOnly(true);
         setName(data?.name || "");
+        setCode(data?.code || "");
         setActive(data?.active ?? false);
         setState(data?.stateId || "");
         childRecord.current = data?.childRecord ? data?.childRecord : 0;
@@ -78,13 +90,14 @@ export default function Form() {
   }, [isSingleFetching, isSingleLoading, id, syncFormWithDb, singleData]);
 
   const data = {
-    name,
+    name: name?.trim(),
+    code: code?.trim(),
     active,
     state,
     id,
   };
 
-  const validateData = (data) => Boolean(data.name && data.state);
+  const validateData = (data) => Boolean(data.name && data.code && data.state);
 
   // Flatten nested state/country names so the compact table can show and filter them.
   const tableRows = useMemo(
@@ -106,6 +119,7 @@ export default function Form() {
         return false;
       }
       toast.success(text + " Successfully");
+      if (text === "Added" && onSaved) onSaved(result?.data?.id);
       dispatch({
         type: `StateMaster/invalidateTags`,
         payload: ["State"],
@@ -125,7 +139,7 @@ export default function Form() {
       });
       return;
     }
-    if (!window.confirm("Are you sure save the details ...?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     const success = id
       ? await handleSubmitCustom(updateData, data, "Updated")
@@ -139,24 +153,25 @@ export default function Form() {
     }
   };
 
-  const deleteData = async () => {
-    if (!id) return;
-    if (!window.confirm("Are you sure to delete...?")) return;
-    try {
-      const deldata = await removeData(id).unwrap();
-      if (deldata?.statusCode === 1) {
-        toast.error(deldata?.message);
-        closeForm();
-        return;
-      }
-      dispatch({
-        type: `StateMaster/invalidateTags`,
-        payload: ["State"],
-      });
-      toast.success("Deleted Successfully");
-      closeForm();
-    } catch (error) {
-      toast.error("something went wrong");
+  const deleteData = async (rowId = id) => {
+    if (rowId) {
+        if (!await confirmDelete()) return;
+        try {
+          const deldata = await removeData(rowId).unwrap();
+          if (deldata?.statusCode === 1) {
+            toast.error(deldata?.message);
+            closeForm();
+            return;
+          }
+          dispatch({
+            type: `StateMaster/invalidateTags`,
+            payload: ["State"],
+          });
+          toast.success("Deleted Successfully");
+          closeForm();
+        } catch (error) {
+          toast.error("something went wrong");
+        }
     }
   };
 
@@ -172,6 +187,7 @@ export default function Form() {
     setReadOnly(false);
     setForm(true);
     setName("");
+    setCode("");
     setActive(true);
     setState("");
   };
@@ -179,7 +195,14 @@ export default function Form() {
   const closeForm = () => {
     setForm(false);
     setId("");
+    if (onClose) onClose();
   };
+
+  // Embedded use: open the Add New City modal as soon as the component mounts.
+  useEffect(() => {
+    if (startNew) onNew();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
 
   const onDataClick = (rowId) => {
     setId(rowId);
@@ -196,26 +219,31 @@ export default function Form() {
 
   return (
     <div onKeyDown={handleKeyDown} className="px-0">
-      <div className="w-full flex justify-between mb-2 my-2 bg-white mx-1 p-2 items-center">
-        <h1 className="text-[17px] font-bold text-gray-800">City Master</h1>
-        <button
-          onClick={onNew}
-          className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
-        >
-          + Add New City
-        </button>
-      </div>
+      {!startNew && (
+        <>
+          <div className="w-full flex justify-between mb-2 my-2 bg-white mx-1 p-2 items-center">
+            <h1 className="text-[17px] font-bold text-gray-800">City Master</h1>
+            <button
+              onClick={onNew}
+              className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
+            >
+              + Add New City
+            </button>
+          </div>
 
-      <div className="w-full">
-        <CompactMasterTable
-          columns={TABLE_COLUMNS}
-          onDataClick={onDataClick}
-          data={tableRows}
-          loading={isLoading || isFetching}
-          setReadOnly={setReadOnly}
-          deleteData={deleteData}
-        />
-      </div>
+          <div className="w-full">
+            <CompactMasterTable
+              columns={TABLE_COLUMNS}
+              onDataClick={onDataClick}
+              data={tableRows}
+              loading={isLoading || isFetching}
+              setReadOnly={setReadOnly}
+              deleteData={deleteData}
+              onDelete={deleteData}
+            />
+          </div>
+        </>
+      )}
 
       {form && (
         <CompactMasterFormModal
@@ -239,22 +267,34 @@ export default function Form() {
                 readOnly={readOnly}
                 disabled={childRecord.current > 0}
               />
-              <DropdownInput
+              <TextInput
+                name="Code"
+                type="text"
+                value={code}
+                setValue={setCode}
+                required={true}
+                readOnly={readOnly}
+                disabled={childRecord.current > 0}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-[1.85fr_1fr] gap-x-5">
+              <SearchableDropdown
                 name="State"
-                options={dropDownListObject(
-                  id ? stateList?.data : stateList?.data?.filter((item) => item.active),
-                  "name",
-                  "id"
-                )}
+                placeholder="Select State"
+                addNewLabel="+ Add New State"
+                onAddNew={() => setStateDialog(true)}
+                options={(
+                  (id ? stateList?.data : stateList?.data?.filter((item) => item.active)) || []
+                ).map((item) => ({
+                  show: item.country?.name ? `${item.name} / ${item.country.name}` : item.name,
+                  value: item.id,
+                }))}
                 value={state}
                 setValue={setState}
                 required={true}
                 readOnly={readOnly}
                 disabled={childRecord.current > 0}
-                loading={isStateLoading}
               />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-[1.85fr_1fr] gap-x-5">
               <TextInput
                 name="Country"
                 type="text"
@@ -263,21 +303,29 @@ export default function Form() {
                 readOnly={true}
                 disabled={childRecord.current > 0}
               />
-              <div>
-                <label className="block text-xs mb-1.5">
-                  Status<span className="text-red-500">*</span>
-                </label>
-                <ToggleButton
-                  name="Status"
-                  options={statusDropdown}
-                  value={active}
-                  setActive={setActive}
-                  required={true}
-                  readOnly={readOnly || childRecord.current > 0}
-                />
-              </div>
+            </div>
+            <div>
+              <label className="block text-xs mb-1.5">
+                Status<span className="text-red-500">*</span>
+              </label>
+              <ToggleButton
+                name="Status"
+                options={statusDropdown}
+                value={active}
+                setActive={setActive}
+                required={true}
+                readOnly={readOnly || childRecord.current > 0}
+              />
             </div>
           </div>
+          {/* the real State master "Add New State" modal, opened on top of this form */}
+          {stateDialog && (
+            <StateMaster
+              startNew
+              onClose={() => setStateDialog(false)}
+              onSaved={(newStateId) => setState(newStateId)}
+            />
+          )}
         </CompactMasterFormModal>
       )}
     </div>

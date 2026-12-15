@@ -40,6 +40,7 @@ const Mastertable = ({
   onDataClick,
   setReadOnly,
   deleteData,
+  onDelete,
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -205,7 +206,13 @@ const Mastertable = ({
 
                                 {/* Delete */}
                                 <button
-                                  onClick={() => {
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    // Masters that provide onDelete delete straight from the row (no View popup).
+                                    if (onDelete) {
+                                      onDelete(dataObj?.id);
+                                      return;
+                                    }
                                     onDataClick(dataObj?.id);
                                     deleteData();
                                   }}

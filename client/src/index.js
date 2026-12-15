@@ -5,6 +5,7 @@ import "./index.css";
 import 'react-toastify/dist/ReactToastify.css';
 import { ToastContainer } from 'react-toastify';
 import store from './redux/store';
+import { ConfirmDialogHost } from './ReusableComponents/ConfirmDialog';
 import { Provider } from 'react-redux';
 import { Font } from '@react-pdf/renderer'
 
@@ -33,5 +34,6 @@ root.render(
       newestOnTop={false}
       closeOnClick={false}
     />
+    <ConfirmDialogHost />
   </>
 );

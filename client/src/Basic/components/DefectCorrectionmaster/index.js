@@ -2,16 +2,19 @@ import React, { useEffect, useState, useRef, useCallback, useMemo } from "react"
 import secureLocalStorage from "react-secure-storage";
 import {   useGetdefectCorrectionQuery,
   useGetdefectCorrectionByIdQuery,
+  useLazyGetdefectCorrectionByIdQuery,
   useAdddefectCorrectionMutation,
   useUpdatedefectCorrectionMutation,
   useDeletedefectCorrectionMutation,} from "../../../redux/services/DefectCorrectionMasterService";
   import { useGetDefectQuery } from "../../../redux/services/DefectMasterService";
 import { toast } from "react-toastify";
-import { TextInput, DropdownInput, ToggleButton, Modal } from "../../../Inputs";
+import { TextInput, SearchableDropdown, ToggleButton, Modal } from "../../../Inputs";
 import { dropDownListObject } from '../../../Utils/contructObject';
 import { useDispatch } from "react-redux";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
+import DefectMaster from "../DefectMaster";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -31,6 +34,7 @@ export default function Form() {
   const [name, setName] = useState("");
   const [active, setActive] = useState(true);
   const [defect, setDefect] = useState("");
+  const [defectDialog, setDefectDialog] = useState(false);
 
   const childRecord = useRef(0);
   const dispatch = useDispatch();
@@ -54,7 +58,7 @@ export default function Form() {
   };
 
   // API Queries
-  const { data: defectList, isLoading: isDefectLoading } = useGetDefectQuery({ params });
+  const { data: defectList } = useGetDefectQuery({ params });
   const { data: allData, isLoading, isFetching } = useGetdefectCorrectionQuery({ params, searchParams: "" });
   const { data: singleData, isFetching: isSingleFetching } = useGetdefectCorrectionByIdQuery(id, { skip: !id });
 
@@ -62,6 +66,7 @@ export default function Form() {
   const [addData] = useAdddefectCorrectionMutation();
   const [updateData] = useUpdatedefectCorrectionMutation();
   const [removeData] = useDeletedefectCorrectionMutation();
+  const [fetchCorrectionById] = useLazyGetdefectCorrectionByIdQuery();
 
   // Flatten the nested defect name so the compact table can show and filter it.
   const tableRows = useMemo(
@@ -187,7 +192,7 @@ export default function Form() {
       toast.error("Please fill all required fields (Name,  and defect)!");
       return;
     }
-    if (!window.confirm("Are you sure you want to save the details?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     const success = id
       ? await handleSubmitCustom(updateData, data, "Updated")
@@ -201,12 +206,25 @@ export default function Form() {
     }
   };
 
-  const deleteData = async () => {
-    if (id) {
-      if (!window.confirm("Are you sure you want to delete this defectCorrection?")) return;
-      
+  // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
+  const deleteData = async (rowId = id) => {
+    if (rowId) {
+      // From the list the record isn't loaded, so check where it is used before confirming.
+      if (rowId !== id) {
+        try {
+          const res = await fetchCorrectionById(rowId).unwrap();
+          if (res?.data?.deleteBlockMessage) {
+            toast.error(res.data.deleteBlockMessage);
+            return;
+          }
+        } catch (error) {
+          console.error("Child record check failed:", error);
+        }
+      }
+      if (!await confirmDelete()) return;
+
       try {
-        const result = await removeData(id).unwrap();
+        const result = await removeData(rowId).unwrap();
         if (result.statusCode === 1) {
           toast.error(result.message);
           return;
@@ -373,6 +391,7 @@ export default function Form() {
             loading={isLoading || isFetching}
             setReadOnly={setReadOnly}
             deleteData={deleteData}
+            onDelete={deleteData}
           />
         </div>
 
@@ -398,10 +417,13 @@ export default function Form() {
                   readOnly={readOnly}
                   disabled={childRecord.current > 0}
                 />
-                <DropdownInput
+                <SearchableDropdown
                   name="Defect"
+                  placeholder="Select Defect"
+                  addNewLabel="+ Add New Defect"
+                  onAddNew={() => setDefectDialog(true)}
                   options={dropDownListObject(
-                    id ? defectList?.data : defectList?.data?.filter(item => item.active),
+                    (id ? defectList?.data : defectList?.data?.filter(item => item.active)) || [],
                     "name",
                     "id"
                   )}
@@ -410,7 +432,6 @@ export default function Form() {
                   required={true}
                   readOnly={readOnly}
                   disabled={childRecord.current > 0}
-                  loading={isDefectLoading}
                 />
               </div>
               <div>
@@ -427,6 +448,16 @@ export default function Form() {
               </div>
             </div>
           </CompactMasterFormModal>
+        )}
+        {/* the real Defect master "Add New Defect" modal, opened on top of this one */}
+        {defectDialog && (
+          <DefectMaster
+            startNew
+            onClose={() => setDefectDialog(false)}
+            onSaved={(newDefectId) => {
+              if (newDefectId) setDefect(newDefectId);
+            }}
+          />
         )}
       </div>
 

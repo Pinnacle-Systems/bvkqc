@@ -16,6 +16,7 @@ import { useGetOrderImportQuery } from "../../../redux/services/OrderImportServi
 import {  useGetSizeTableMasterByReferenceQuery } from "../../../redux/uniformService/SizeTableMasterService";
 import { useGetOrderByIdQuery } from "../../../redux/uniformService/OrderService";
 import { getCommonParams } from "../../../Utils/helper";
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 
 const MODEL = "Line Allocation Master";
@@ -193,7 +194,7 @@ export default function LineMaster() {
   const saveData = async (exitAfterSave = false) => {
 
     // if (!validateData()) return;
-    if (!window.confirm("Are you sure you want to save?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     const success = id
       ? await handleApiCall(updateData, data, "Updated successfully")
@@ -213,7 +214,7 @@ export default function LineMaster() {
   // Delete data
   const deleteData = async (idToDelete = id) => {
     if (!idToDelete) return;
-    if (!window.confirm("Are you sure you want to delete?")) return;
+    if (!await confirmDelete()) return;
 
     try {
       const result = await removeData(idToDelete).unwrap();

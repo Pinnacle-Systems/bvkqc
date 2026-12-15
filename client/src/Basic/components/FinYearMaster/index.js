@@ -18,6 +18,7 @@ import Mastertable from '../MasterTable/Mastertable';
 import MastersForm from '../MastersForm/MastersForm';
 import { statusDropdown } from '../../../Utils/DropdownData';
 import moment from 'moment';
+import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 
 
@@ -95,7 +96,7 @@ export default function Form() {
         }
     }
 
-    const saveData = () => {
+    const saveData = async () => {
         if (!validateOneActiveFinYear(data.active)) {
             toast.error("Only one Fin year can be active...!", { position: "top-center" })
             return
@@ -104,7 +105,7 @@ export default function Form() {
             toast.error("Please fill all required fields...!", { position: "top-center" })
             return
         }
-        if (!window.confirm("Are you sure save the details ...?")) {
+        if (!await confirmSave(Boolean(id))) {
             return
         }
         if (id) {
@@ -116,7 +117,7 @@ export default function Form() {
 
     const deleteData = async () => {
         if (id) {
-            if (!window.confirm("Are you sure to delete...?")) {
+            if (!await confirmDelete()) {
                 return
             }
             try {

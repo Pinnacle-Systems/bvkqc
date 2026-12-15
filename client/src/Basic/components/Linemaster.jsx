@@ -3,6 +3,7 @@ import secureLocalStorage from "react-secure-storage";
 import {
   useGetLineMasterQuery,
   useGetLineMasterByIdQuery,
+  useLazyGetLineMasterByIdQuery,
   useAddLineMasterMutation,
   useUpdateLineMasterMutation,
   useDeleteLineMasterMutation
@@ -14,6 +15,7 @@ import CompactMasterTable from "./CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "./CompactMaster/CompactMasterFormModal";
 import { TextInput, ToggleButton, DropdownInput } from "../../Inputs";
 import { statusDropdown } from "../../Utils/DropdownData";
+import { confirmDelete, confirmSave } from "../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
@@ -91,6 +93,7 @@ export default function LineMaster() {
   const [addData] = useAddLineMasterMutation();
   const [updateData] = useUpdateLineMasterMutation();
   const [removeData] = useDeleteLineMasterMutation();
+  const [fetchLineById] = useLazyGetLineMasterByIdQuery();
 
   const data = {
     lineNo,
@@ -157,7 +160,7 @@ export default function LineMaster() {
       toast.error("Please fill all required fields...!");
       return;
     }
-    if (!window.confirm("Are you sure you want to save?")) return;
+    if (!await confirmSave(Boolean(id))) return;
 
     const success = id
       ? await handleApiCall(updateData, data, "Updated successfully")
@@ -176,7 +179,21 @@ export default function LineMaster() {
 
   const deleteData = async (idToDelete = id) => {
     if (!idToDelete) return;
-    if (!window.confirm("Are you sure you want to delete?")) return;
+
+    // From the list icon the record isn't loaded, so check where the line is used before confirming.
+    if (idToDelete !== id) {
+      try {
+        const res = await fetchLineById(idToDelete).unwrap();
+        if (res?.data?.deleteBlockMessage) {
+          toast.error(res.data.deleteBlockMessage);
+          return;
+        }
+      } catch (error) {
+        console.error("Child record check failed:", error);
+      }
+    }
+
+    if (!await confirmDelete()) return;
 
     try {
       const result = await removeData(idToDelete).unwrap();
@@ -234,6 +251,7 @@ export default function LineMaster() {
           loading={isLoading || isFetching}
           setReadOnly={setReadOnly}
           deleteData={deleteData}
+          onDelete={deleteData}
         />
       </div>
 

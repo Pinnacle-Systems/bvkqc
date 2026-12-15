@@ -28,9 +28,11 @@ const inputClass =
  * Compact list table shared by Country Master and Line Master.
  *
  * columns: [{ key, header, width, type?: "sno" | "text" | "status",
- *             searchable?, align? }]
+ *             searchable?, filterOptions?, align? }]
  *   - "sno"    serial number column
- *   - "text"   plain value of row[key]; `searchable` adds a filter input
+ *   - "text"   plain value of row[key]; `searchable` adds a filter input;
+ *              `filterOptions` ([{ value, label }]) adds an All / <options> dropdown
+ *              that keeps rows whose row[key] equals the chosen value
  *   - "status" green/red badge from row[key]; adds an All/Active/Inactive filter
  *
  * Column filters, status filter and pagination run in the browser.
@@ -47,6 +49,7 @@ const CompactMasterTable = ({
   onDataClick,
   setReadOnly,
   deleteData,
+  onDelete,
 }) => {
   const [filters, setFilters] = useState({});
   const [rowsPerPage, setRowsPerPage] = useState(16);
@@ -65,6 +68,11 @@ const CompactMasterTable = ({
         const f = filters[col.key] ?? "all";
         if (f === "active") return Boolean(row[col.key]);
         if (f === "inactive") return !row[col.key];
+        return true;
+      }
+      if (col.filterOptions) {
+        const f = filters[col.key] ?? "all";
+        if (f !== "all") return String(row[col.key] ?? "") === f;
         return true;
       }
       // API-bound column is already filtered by the server.
@@ -146,7 +154,26 @@ const CompactMasterTable = ({
                       <option value="inactive">Inactive</option>
                     </select>
                   )}
-                  {col.type !== "status" && col.searchable && (
+                  {col.type !== "status" && col.filterOptions && (
+                    <select
+                      value={filters[col.key] ?? "all"}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          [col.key]: e.target.value,
+                        }))
+                      }
+                      className={inputClass}
+                    >
+                      <option value="all">All</option>
+                      {col.filterOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {col.type !== "status" && col.searchable && !col.filterOptions && (
                     <input
                       type="text"
                       value={getFilter(col)}
@@ -236,7 +263,13 @@ const CompactMasterTable = ({
                       <button
                         type="button"
                         title="Delete"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          // Masters that provide onDelete delete straight from the row (no View popup).
+                          if (onDelete) {
+                            onDelete(row.id);
+                            return;
+                          }
                           onDataClick(row.id);
                           deleteData();
                         }}

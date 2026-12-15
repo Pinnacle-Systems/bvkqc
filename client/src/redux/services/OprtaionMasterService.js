@@ -85,6 +85,7 @@ const operationmaterApi = createApi({
 export const {
   useGetOperationQuery,
   useGetOperationByIdQuery,
+  useLazyGetOperationByIdQuery,
   useAddOperationMutation,
   useUpdateOperationMutation,
   useDeleteOperationMutation,

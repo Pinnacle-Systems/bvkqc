@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client'
 
-import { get as _get, getOne as _getOne, getSearch as _getSearch, create as _create, update as _update, remove as _remove, upload as _upload } from '../services/partyMaster.service.js';
+import { get as _get, getOne as _getOne, getSearch as _getSearch, create as _create, update as _update, remove as _remove, upload as _upload, uploadAttachment as _uploadAttachment } from '../services/partyMaster.service.js';
 
 async function get(req, res, next) {
     try {
@@ -47,6 +47,15 @@ export async function upload(req, res, next) {
         } else {
             res.json({ statusCode: 1, message: (error?.message)?.match(/message: "(.*?)"/)?.[1] || error?.message })
         }
+    }
+}
+
+export async function uploadAttachment(req, res, next) {
+    try {
+        res.json(await _uploadAttachment(req));
+    } catch (error) {
+        console.error(`Error`, error.message);
+        res.json({ statusCode: 1, message: error.message })
     }
 }
 

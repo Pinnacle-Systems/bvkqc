@@ -64,6 +64,14 @@ const partyMasterApi = createApi({
       },
       invalidatesTags: ["Party"],
     }),
+    // Uploads one attachment file (FormData with a "file" part); resolves { data: { filePath, fileName } }.
+    uploadPartyAttachment: builder.mutation({
+      query: (formData) => ({
+        url: `${PARTY_API}/attachment`,
+        method: "POST",
+        body: formData,
+      }),
+    }),
     updateParty: builder.mutation({
       query: ({ id, body }) => {
         return {
@@ -91,6 +99,7 @@ export const {
   useUpdatePartyMutation,
   useDeletePartyMutation,
   useUploadMutation,
+  useUploadPartyAttachmentMutation,
 } = partyMasterApi;
 
 export default partyMasterApi;

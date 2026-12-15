@@ -11,6 +11,7 @@ import { multiSelectOption } from "../../../Utils/contructObject";
 import { useGetRoleByIdQuery, useGetRolesQuery, useUpdateRoleMutation } from "../../../redux/services/RolesMasterService";
 import { useGetUserByIdQuery, useGetUserQuery } from "../../../redux/services/UsersMasterService";
 import secureLocalStorage from "react-secure-storage";
+import { confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 
 export const params = {
@@ -102,14 +103,14 @@ export default function Approval() {
     const data = {
         selectedApprover, approverData: true, id
     }
-    const saveData = () => {
+    const saveData = async () => {
 
         if (!validateOneActiveFinYear(data.active)) {
             toast.error("Only one Fin year can be active...!", { position: "top-center" })
             return
         }
 
-        if (!window.confirm("Are you sure save the details ...?")) {
+        if (!await confirmSave(Boolean(id))) {
             return
         }
         if (id) {

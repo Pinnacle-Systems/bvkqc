@@ -14,6 +14,22 @@ async function get(req) {
 }
 
 
+// Names of the employees (first few) that use this department, for the "cannot delete" message.
+async function employeeNames(id) {
+    const employees = await prisma.employee.findMany({
+        where: { departmentId: parseInt(id) },
+        select: { name: true },
+        take: 5,
+    });
+    return employees.map((e) => e.name).filter(Boolean);
+}
+
+function inUseMessage(names, count) {
+    const list = names.join(", ");
+    const more = count > names.length ? ` and ${count - names.length} more` : "";
+    return `Cannot delete this Department Master because it is currently associated with Employee: ${list}${more}.`;
+}
+
 async function getOne(id) {
     const childRecord = await prisma.employee.count({ where: { departmentId: parseInt(id) } });
     const data = await prisma.department.findUnique({
@@ -22,7 +38,8 @@ async function getOne(id) {
         }
     })
     if (!data) return NoRecordFound("Department");
-    return { statusCode: 0, data: {...data, ...{childRecord}} };
+    const childMessage = childRecord > 0 ? inUseMessage(await employeeNames(id), childRecord) : undefined;
+    return { statusCode: 0, data: {...data, ...{childRecord, childMessage}} };
 }
 
 async function getSearch(req) {
@@ -49,8 +66,25 @@ async function getSearch(req) {
     return { statusCode: 0, data: data };
 }
 
+// Name and code must each be unique (case-insensitive under MySQL's default collation).
+async function findDuplicate(name, code, exceptId) {
+    const notSelf = exceptId ? { id: { not: parseInt(exceptId) } } : {};
+    if (name?.trim()) {
+        const found = await prisma.department.findFirst({ where: { name: name.trim(), ...notSelf } });
+        if (found) return "Department name already exists";
+    }
+    if (code?.trim()) {
+        const found = await prisma.department.findFirst({ where: { code: code.trim(), ...notSelf } });
+        if (found) return "Department code already exists";
+    }
+    return null;
+}
+
 async function create(body) {
     const { name, code, companyId,active } = await body
+    if (!name?.trim()) return { statusCode: 1, message: "Department name is required" };
+    const duplicate = await findDuplicate(name, code);
+    if (duplicate) return { statusCode: 1, message: duplicate };
     const data = await prisma.department.create(
         {
             data: {
@@ -71,6 +105,8 @@ async function update(id, body) {
         }
     })
     if (!dataFound) return NoRecordFound("Department");
+    const duplicate = await findDuplicate(name, code, id);
+    if (duplicate) return { statusCode: 1, message: duplicate };
     const data = await prisma.department.update({
         where: {
             id: parseInt(id),
@@ -84,6 +120,8 @@ async function update(id, body) {
 };
 
 async function remove(id) {
+    const inUse = await prisma.employee.count({ where: { departmentId: parseInt(id) } });
+    if (inUse > 0) return { statusCode: 1, message: inUseMessage(await employeeNames(id), inUse) };
     const data = await prisma.department.delete({
         where: {
             id: parseInt(id)
