@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { NoRecordFound } from "../configs/Responses.js";
+import { withChildRecordFlag } from './childRecords.js';
 
 const prisma = new PrismaClient();
 
@@ -11,7 +12,7 @@ async function get(req) {
       Company: true,
     },
   });
-  return { statusCode: 0, data };
+  return { statusCode: 0, data: await withChildRecordFlag(data, prisma.lineMaster, ["Allocation", "InchargeLineListMaster", "AqlInspection", "SAqlInspection"]) };
 }
 
 // A line is referenced by allocations, incharge/line lists and AQL inspections. Returns the
@@ -91,7 +92,7 @@ async function getSearch(req) {
     },
   });
 
-  return { statusCode: 0, data };
+  return { statusCode: 0, data: await withChildRecordFlag(data, prisma.lineMaster, ["Allocation", "InchargeLineListMaster", "AqlInspection", "SAqlInspection"]) };
 }
 // Same response shape as the other masters: { statusCode: 1, message } on a validation failure.
 const fail = (message) => ({ statusCode: 1, message });

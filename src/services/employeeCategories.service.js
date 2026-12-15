@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { NoRecordFound } from '../configs/Responses.js';
+import { withChildRecordFlag } from './childRecords.js';
 
 const prisma = new PrismaClient()
 
@@ -12,7 +13,7 @@ async function get(req) {
             branchId: branchId ? parseInt(branchId) : undefined,
         }
     });
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.employeeCategory, ["Employee"]) };
 }
 
 
@@ -66,7 +67,7 @@ async function getSearch(req) {
             ],
         }
     })
-    return { statusCode: 0, data: data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.employeeCategory, ["Employee"]) };
 }
 
 // A category name (and a non-empty code) may exist only once.

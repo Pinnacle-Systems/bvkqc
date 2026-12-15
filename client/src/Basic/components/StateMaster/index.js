@@ -3,7 +3,6 @@ import secureLocalStorage from "react-secure-storage";
 import {
   useGetStateQuery,
   useGetStateByIdQuery,
-  useLazyGetStateByIdQuery,
   useAddStateMutation,
   useUpdateStateMutation,
   useDeleteStateMutation,
@@ -72,14 +71,13 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   
   // API Queries
   const { data: countriesList } = useGetCountriesQuery({ params });
-  const { data: allData, isLoading, isFetching } = useGetStateQuery({ params, searchParams: "" });
+  const { data: allData, isLoading, isFetching } = useGetStateQuery({ params, searchParams: "" }, { refetchOnMountOrArgChange: true });
   const { data: singleData, isFetching: isSingleFetching } = useGetStateByIdQuery(id, { skip: !id });
 
   // API Mutations
   const [addData] = useAddStateMutation();
   const [updateData] = useUpdateStateMutation();
   const [removeData] = useDeleteStateMutation();
-  const [fetchStateById] = useLazyGetStateByIdQuery();
 
   // Rows for the compact table: flatten the nested country name so it can be shown/filtered.
   const tableRows = useMemo(
@@ -258,16 +256,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   const deleteRow = async (rowId) => {
     if (!rowId) return;
 
-    try {
-      const res = await fetchStateById(rowId).unwrap();
-      if (res?.data?.childRecord > 0) {
-        toast.error("Cannot delete - child records exist");
-        return;
-      }
-    } catch (error) {
-      console.error("Child record check failed:", error);
-    }
-
+    // No child-record call: the list API sends hasChildRecords and the table disables Delete for those rows.
     if (!await confirmDelete()) return;
 
     try {

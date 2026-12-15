@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { NoRecordFound } from '../configs/Responses.js';
+import { withChildRecordFlag } from './childRecords.js';
 
 const prisma = new PrismaClient()
 
@@ -18,7 +19,7 @@ async function get(req) {
         },
         orderBy: { id: "asc" },
     });
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.currency, ["Party"]) };
 }
 
 async function getOne(id) {
@@ -43,7 +44,7 @@ async function getSearch(req) {
             ],
         }
     })
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.currency, ["Party"]) };
 }
 
 async function create(body) {

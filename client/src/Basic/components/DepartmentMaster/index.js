@@ -3,7 +3,6 @@ import secureLocalStorage from "react-secure-storage";
 import {
   useGetDepartmentQuery,
   useGetDepartmentByIdQuery,
-  useLazyGetDepartmentByIdQuery,
   useAddDepartmentMutation,
   useUpdateDepartmentMutation,
   useDeleteDepartmentMutation,
@@ -42,7 +41,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
     data: allData,
     isLoading,
     isFetching,
-  } = useGetDepartmentQuery({ params, searchParams: "" });
+  } = useGetDepartmentQuery({ params, searchParams: "" }, { refetchOnMountOrArgChange: true });
   const {
     data: singleData,
     isFetching: isSingleFetching,
@@ -52,7 +51,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   const [addData] = useAddDepartmentMutation();
   const [updateData] = useUpdateDepartmentMutation();
   const [removeData] = useDeleteDepartmentMutation();
-  const [fetchDepartmentById] = useLazyGetDepartmentByIdQuery();
 
   const syncFormWithDb = useCallback(
     (data) => {
@@ -130,18 +128,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   // rowId is passed when deleting from the list icon (no popup); the popup's Delete button uses the open record's id.
   const deleteData = async (rowId = id) => {
     if (rowId) {
-      // From the list the record isn't loaded, so check for employees using it before confirming.
-      if (rowId !== id) {
-        try {
-          const res = await fetchDepartmentById(rowId).unwrap();
-          if (res?.data?.childRecord > 0) {
-            toast.error(res.data.childMessage || "Cannot delete - child records exist");
-            return;
-          }
-        } catch (error) {
-          console.error("Child record check failed:", error);
-        }
-      }
+      // No child-record call from the list: hasChildRecords on the list rows disables the Delete icon.
       if (!await confirmDelete()) {
         return;
       }

@@ -52,7 +52,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
     ),
   };
   const { data: stateList } = useGetStateQuery({ params });
-  const { data: allData, isLoading, isFetching } = useGetCityQuery({ params, searchParams: "" });
+  const { data: allData, isLoading, isFetching } = useGetCityQuery({ params, searchParams: "" }, { refetchOnMountOrArgChange: true });
 
   const {
     data: singleData,

@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { NoRecordFound } from "../configs/Responses.js";
+import { withChildRecordFlag } from './childRecords.js';
 
 const prisma = new PrismaClient();
 
@@ -13,7 +14,7 @@ async function get(req) {
       where: { active: active ? active === "true" : undefined },
       orderBy: { id: "asc" },
     });
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.operation, ["SSampleMeasurement"]) };
   } catch (error) {
     console.error("Error fetching operations:", error);
     return { statusCode: 1, message: "Failed to fetch operations" };
@@ -51,7 +52,7 @@ async function getSearch(req) {
     },
     orderBy: { id: "asc" },
   });
-  return { statusCode: 0, data };
+  return { statusCode: 0, data: await withChildRecordFlag(data, prisma.operation, ["SSampleMeasurement"]) };
 }
 
 async function create(body) {

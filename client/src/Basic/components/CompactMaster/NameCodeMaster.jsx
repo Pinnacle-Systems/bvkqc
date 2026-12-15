@@ -76,7 +76,7 @@ export default function NameCodeMaster({
   const { data: allData, isLoading, isFetching } = api.useGetQuery({
     params,
     searchParams: "",
-  });
+  }, { refetchOnMountOrArgChange: true });
   const {
     data: singleData,
     isFetching: isSingleFetching,
@@ -88,7 +88,6 @@ export default function NameCodeMaster({
   const [removeData] = api.useDeleteMutation();
   // Optional (only for masters that check child records before a list-row delete).
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  const [fetchById] = api.useLazyGetByIdQuery ? api.useLazyGetByIdQuery() : [null];
 
   const syncFormWithDb = useCallback(
     (data) => {
@@ -186,21 +185,7 @@ export default function NameCodeMaster({
       toast.error("Cannot delete - child records exist");
       return;
     }
-    // From the list the record isn't loaded, so check for child records before confirming.
-    if (rowId !== undefined && fetchById) {
-      try {
-        const res = await fetchById(rowId).unwrap();
-        // childRecord/childMessage (also lock the popup's fields) or deleteBlockMessage (delete check only)
-        if (res?.data?.deleteBlockMessage || res?.data?.childRecord > 0) {
-          toast.error(
-            res.data.deleteBlockMessage || res.data.childMessage || "Cannot delete - child records exist"
-          );
-          return;
-        }
-      } catch (error) {
-        console.error("Child record check failed:", error);
-      }
-    }
+    // No child-record call from the list: hasChildRecords on the list rows disables the Delete icon.
     if (!await confirmDelete()) return;
 
     try {
