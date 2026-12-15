@@ -204,10 +204,23 @@ const Mastertable = ({
                                   <span className="text-xs"></span>
                                 </button>
 
-                                {/* Delete */}
+                                {/* Delete. A list API that sends hasChildRecords disables it up front; the tooltip sits on
+                                    the wrapper because a disabled button gets no hover events. */}
+                                <span className={`relative inline-flex ${dataObj?.hasChildRecords ? "group" : ""}`}>
+                                {dataObj?.hasChildRecords && (
+                                  <span
+                                    role="tooltip"
+                                    className="pointer-events-none absolute right-full top-1/2 z-30 mr-2 -translate-y-1/2 whitespace-nowrap rounded bg-gray-900 px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
+                                  >
+                                    Cannot delete. Child records exist.
+                                  </span>
+                                )}
                                 <button
+                                  disabled={Boolean(dataObj?.hasChildRecords)}
+                                  aria-label={dataObj?.hasChildRecords ? "Delete (disabled: child records exist)" : "Delete"}
                                   onClick={(e) => {
                                     e.stopPropagation();
+                                    if (dataObj?.hasChildRecords) return;
                                     // Masters that provide onDelete delete straight from the row (no View popup).
                                     if (onDelete) {
                                       onDelete(dataObj?.id);
@@ -216,7 +229,9 @@ const Mastertable = ({
                                     onDataClick(dataObj?.id);
                                     deleteData();
                                   }}
-                                  className="text-red-800 flex items-center gap-1 mx-2 px-2 py-1.5 bg-red-50 rounded"
+                                  className={`text-red-800 flex items-center gap-1 mx-2 px-2 py-1.5 bg-red-50 rounded ${
+                                    dataObj?.hasChildRecords ? "opacity-40 cursor-not-allowed" : ""
+                                  }`}
                                 >
                                   <svg
                                     xmlns="http://www.w3.org/2000/svg"
@@ -232,6 +247,7 @@ const Mastertable = ({
                                   </svg>{" "}
                                   <span className="text-xs"></span>
                                 </button>
+                                </span>
                               </div>
                             </td>
                           </tr>

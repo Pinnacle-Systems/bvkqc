@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client'
 import { NoRecordFound } from '../configs/Responses.js';
 import { exclude, getRemovedItems } from '../utils/helper.js';
+import { withChildRecordFlag } from './childRecords.js';
 
 
 const prisma = new PrismaClient()
@@ -26,7 +27,7 @@ async function get(req) {
         }
 
     });
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.party, ["Branches", "BillEntry", "Manufacture", "Vendor", "Product", "Allocation"]) };
 }
 
 
@@ -72,7 +73,7 @@ async function getSearch(req) {
             ],
         }
     })
-    return { statusCode: 0, data: data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.party, ["Branches", "BillEntry", "Manufacture", "Vendor", "Product", "Allocation"]) };
 }
 
 

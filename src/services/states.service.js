@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { NoRecordFound } from '../configs/Responses.js';
+import { withChildRecordFlag } from './childRecords.js';
 
 const prisma = new PrismaClient()
 
@@ -14,7 +15,7 @@ async function get(req) {
             country: true
         }
     });
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.state, ["city"]) };
 }
 
 
@@ -67,7 +68,7 @@ async function getSearch(req) {
             }
         }
     })
-    return { statusCode: 0, data: data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.state, ["city"]) };
 }
 
 // A state name may exist only once per country (case-insensitive on the usual MySQL collation).

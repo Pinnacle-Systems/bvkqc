@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { NoRecordFound } from '../configs/Responses.js';
+import { withChildRecordFlag } from './childRecords.js';
 
 const prisma = new PrismaClient()
 
@@ -27,7 +28,7 @@ async function get(req) {
         include: includeGroup,
         orderBy: { id: "asc" },
     });
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.defect, ["DefectCorrection", "SSampleMeasurement"]) };
 }
 
 
@@ -76,7 +77,7 @@ async function getSearch(req) {
         include: includeGroup,
         orderBy: { id: "asc" },
     })
-    return { statusCode: 0, data: data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.defect, ["DefectCorrection", "SSampleMeasurement"]) };
 }
 
 // Shared checks for create / update. Returns an error message, or null when valid.

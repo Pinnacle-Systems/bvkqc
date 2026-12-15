@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { NoRecordFound } from '../configs/Responses.js';
+import { withChildRecordFlag } from './childRecords.js';
 
 const prisma = new PrismaClient()
 
@@ -10,7 +11,7 @@ async function get(req) {
             active: active ? Boolean(active) : undefined,
         }
     });
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.department, ["doctor"]) };
 }
 
 
@@ -63,7 +64,7 @@ async function getSearch(req) {
             ],
         }
     })
-    return { statusCode: 0, data: data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.department, ["doctor"]) };
 }
 
 // Name and code must each be unique (case-insensitive under MySQL's default collation).

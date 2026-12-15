@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { NoRecordFound } from '../configs/Responses.js';
+import { withChildRecordFlag } from './childRecords.js';
 
 const prisma = new PrismaClient()
 
@@ -23,7 +24,7 @@ async function get(req) {
             }
         }
     });
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.city, ["Party", "doctorLocalCity", "doctorPermCity"]) };
 }
 
 
@@ -82,7 +83,7 @@ async function getSearch(req) {
             }
         }
     })
-    return { statusCode: 0, data: data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.city, ["Party", "doctorLocalCity", "doctorPermCity"]) };
 }
 
 

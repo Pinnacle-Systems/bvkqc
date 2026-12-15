@@ -151,7 +151,7 @@ export default function Form({ partyId, onCloseForm }) {
     data: allData,
     isLoading,
     isFetching,
-  } = useGetPartyQuery({ params, searchParams: "" });
+  } = useGetPartyQuery({ params, searchParams: "" }, { refetchOnMountOrArgChange: true });
 
   const activeTab = useSelector(
     (state) => state.openTabs.tabs.find((tab) => tab.active).name

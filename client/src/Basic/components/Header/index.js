@@ -156,7 +156,7 @@ const Header = ({ profile, setProfile, setLogout, logout, setIsGlobalOpen }) => 
   // ];
 
   return (
-    <div className='py-1 w-full flex justify-between items-center bg-[f1f1f0] shadow-sm fixed z-50 px-4 border-b border-gray-100'>
+    <div className='py-1 w-full flex justify-between items-center bg-[#ffffff] shadow-sm fixed z-50 px-4 border-b border-white'>
       <div className="w-32 transition-transform hover:scale-105">
         <img className="rounded-lg h-9 object-contain" src={logo} alt="Logo" />
       </div>
@@ -195,9 +195,9 @@ const Header = ({ profile, setProfile, setLogout, logout, setIsGlobalOpen }) => 
             <button
               type="button"
               onClick={() => setIsGlobalOpen(true)}
-              className="p-1.5 rounded-full hover:bg-gray-100 transition-all"
+              className="p-1.5 rounded-full hover:bg-white transition-all"
             >
-              <Globe className="text-gray-600" size={16} />
+              <Globe className="text-black" size={16} />
             </button>
             <div className="absolute right-0 -bottom-7 bg-gray-800 text-white text-xs px-1.5 py-1 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none">
               Branch &amp; Financial Year
@@ -207,8 +207,8 @@ const Header = ({ profile, setProfile, setLogout, logout, setIsGlobalOpen }) => 
         )}
 
         <div className="relative group">
-          <button className="p-1.5 rounded-full hover:bg-gray-100 transition-all relative">
-            <Bell className="text-gray-600" size={16} />
+          <button className="p-1.5 rounded-full hover:bg-white transition-all relative">
+            <Bell className="text-black" size={16} />
             <span className="absolute top-0 right-0 w-1.5 h-1.5 bg-red-500 rounded-full"></span>
           </button>
           <div className="absolute right-0 -bottom-7 bg-gray-800 text-white text-xs px-1.5 py-1 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none">
@@ -220,7 +220,7 @@ const Header = ({ profile, setProfile, setLogout, logout, setIsGlobalOpen }) => 
         <div className="relative group">
           <div className="flex items-center space-x-1">
             <div className="text-right hidden md:block">
-              <div className="text-xs font-medium text-gray-800">{userName?.toUpperCase()}</div>
+              <div className="text-xs font-medium text-black">{userName?.toUpperCase()}</div>
               <div className="text-[10px] text-gray-500">Admin</div>
             </div>
             <img

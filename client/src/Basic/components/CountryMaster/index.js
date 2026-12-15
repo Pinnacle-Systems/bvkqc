@@ -6,7 +6,6 @@ import {
   useDeleteCountryMutation,
   useGetCountriesQuery,
   useGetCountryByIdQuery,
-  useLazyGetCountryByIdQuery,
   useUpdateCountryMutation,
 } from "../../../redux/services/CountryMasterService";
 import { TextInput, Modal, ToggleButton } from "../../../Inputs";
@@ -64,7 +63,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
     data: allData,
     isLoading,
     isFetching,
-  } = useGetCountriesQuery({ params, searchParams: searchValue });
+  } = useGetCountriesQuery({ params, searchParams: searchValue }, { refetchOnMountOrArgChange: true });
 
   const {
     data: singleData,
@@ -75,7 +74,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   const [addData] = useAddCountryMutation();
   const [updateData] = useUpdateCountryMutation();
   const [removeData] = useDeleteCountryMutation();
-  const [fetchCountryById] = useLazyGetCountryByIdQuery();
 
   // Partial-save button is not exposed in the form UI (it was already commented out before).
   // eslint-disable-next-line no-unused-vars
@@ -237,16 +235,8 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   const deleteRow = async (rowId) => {
     if (!rowId) return;
 
-    try {
-      const res = await fetchCountryById(rowId).unwrap();
-      if (res?.data?.childRecord > 0) {
-        toast.error("Cannot delete - child records exist");
-        return;
-      }
-    } catch (error) {
-      console.error("Child record check failed:", error);
-    }
-
+    // No child-record call here: the list API sends hasChildRecords per country and the table
+    // disables Delete for those rows, so this only runs for deletable countries.
     if (!await confirmDelete()) return;
 
     try {

@@ -3,6 +3,7 @@ import { NoRecordFound } from '../configs/Responses.js';
 import { exclude, base64Tobuffer } from "../utils/helper.js";
 import {getFinYearStartTimeEndTime} from "../utils/finYearHelper.js";
 import { getTableRecordWithId } from '../utils/helperQueries.js';
+import { withChildRecordFlag } from './childRecords.js';
 
 
 const prisma = new PrismaClient()
@@ -150,7 +151,8 @@ async function get(req) {
     let finYearDate = await getFinYearStartTimeEndTime(finYearId);
     console.log(finYearDate,"finYearDate")
     let Regno = finYearDate ? (await getEmployeeId(branchId,finYearDate?.startDateStartTime, finYearDate?.endDateEndTime)) : "";
-    return { statusCode: 0, data: data.map((item) => exclude({ ...item }, ["image"])),Regno };
+    const rows = await withChildRecordFlag(data, xprisma.employee, ["User", "LineMaster", "AqlInspection", "SAqlInspection", "lineAllocationsByEmpId", "lineAllocationsByUserId"]);
+    return { statusCode: 0, data: rows.map((item) => exclude({ ...item }, ["image"])),Regno };
 }
 
 
@@ -223,7 +225,8 @@ async function getSearch(req) {
             EmployeeCategory: true
         }
     })
-    return { statusCode: 0, data: data.map((item) => exclude({ ...item }, ["image"])) };
+    const rows = await withChildRecordFlag(data, xprisma.employee, ["User", "LineMaster", "AqlInspection", "SAqlInspection", "lineAllocationsByEmpId", "lineAllocationsByUserId"]);
+    return { statusCode: 0, data: rows.map((item) => exclude({ ...item }, ["image"])) };
 }
 
 async function create(req) {
