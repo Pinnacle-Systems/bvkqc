@@ -23,7 +23,10 @@ const TABLE_COLUMNS = [
 
 const PARTIAL_SAVE_KEY = "partialDefectGroupSaves";
 
-export default function DefectGroupMaster() {
+// startNew / onClose / onSaved: optional, so other forms (Defect Master) can open this same Add New
+// Defect Group modal (same fields, validation and save as here). Without them this is the normal
+// Defect Group Master screen.
+export default function DefectGroupMaster({ startNew = false, onClose = null, onSaved = null }) {
   const [form, setForm] = useState(false);
   const [partialReportOpen, setPartialReportOpen] = useState(false);
   const [partialSaves, setPartialSaves] = useState([]);
@@ -157,6 +160,7 @@ export default function DefectGroupMaster() {
         toast.error(result?.message || "Operation failed");
         return false;
       }
+      if (text === "Added" && onSaved && result?.data?.id) onSaved(result.data.id);
       onNew();
 
       if (partialId) {
@@ -189,8 +193,7 @@ export default function DefectGroupMaster() {
       if (!exitAfterSave) {
         onNew();
       } else {
-        setForm(false);
-        setId("");
+        closeForm();
       }
     } catch (error) {
       console.error("Save failed:", error);
@@ -229,6 +232,7 @@ export default function DefectGroupMaster() {
   const handleKeyDown = (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
+      event.stopPropagation(); // when embedded, don't also trigger the parent form's save
       if (form && !readOnly) saveData();
     }
   };
@@ -331,7 +335,14 @@ export default function DefectGroupMaster() {
     setErrors({});
     setId("");
     setPartialId(null);
+    if (onClose) onClose();
   };
+
+  // Embedded use: open the Add New Defect Group modal as soon as the component mounts.
+  useEffect(() => {
+    if (startNew) onNew();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
 
   const modalTitle = !id
     ? "Add New Defect Group"
@@ -341,6 +352,7 @@ export default function DefectGroupMaster() {
 
   return (
     <div onKeyDown={handleKeyDown} className="px-0">
+      {!startNew && (
       <div className="w-full flex justify-between mb-2 my-2 bg-white mx-1 p-2 items-center">
         <h1 className="text-[17px] font-bold text-gray-800">Defect Group Master</h1>
         <div className="flex items-center">
@@ -363,7 +375,9 @@ export default function DefectGroupMaster() {
           </button>
         </div>
       </div>
+      )}
       <div className="w-full flex items-start">
+        {!startNew && (
         <div className="w-full">
           <CompactMasterTable
             columns={TABLE_COLUMNS}
@@ -375,6 +389,7 @@ export default function DefectGroupMaster() {
             onDelete={deleteData}
           />
         </div>
+        )}
 
         {form && (
           <CompactMasterFormModal

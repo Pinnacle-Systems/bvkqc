@@ -10,10 +10,11 @@ import {
   useUpdateDefectMutation,
 } from "../../../redux/services/DefectMasterService";
 import { useGetDefectGroupQuery } from "../../../redux/services/DefectGroupMasterService";
-import { TextInput, Modal, ToggleButton, DropdownInput } from "../../../Inputs";
+import { TextInput, Modal, ToggleButton, SearchableDropdown } from "../../../Inputs";
 import { statusDropdown } from "../../../Utils/DropdownData";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
+import DefectGroupMaster from "../DefectGroupMaster";
 import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 
 const TABLE_COLUMNS = [
@@ -41,6 +42,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
   const [defectGroupId, setDefectGroupId] = useState("");
   const [active, setActive] = useState(true);
   const [errors, setErrors] = useState({});
+  const [groupDialog, setGroupDialog] = useState(false);
   const childRecord = useRef(0);
 
   useEffect(() => {
@@ -459,8 +461,11 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
                 error={errors.code}
               />
             </div>
-            <DropdownInput
+            <SearchableDropdown
               name="Defect Group"
+              placeholder="Select Defect Group"
+              addNewLabel="+ Add New Defect Group"
+              onAddNew={() => setGroupDialog(true)}
               options={groupOptions}
               value={defectGroupId}
               setValue={setDefectGroupId}
@@ -481,6 +486,14 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
               />
             </div>
           </div>
+          {/* the real Defect Group master "Add New Defect Group" modal, opened on top of this form */}
+          {groupDialog && (
+            <DefectGroupMaster
+              startNew
+              onClose={() => setGroupDialog(false)}
+              onSaved={(newGroupId) => setDefectGroupId(newGroupId)}
+            />
+          )}
         </CompactMasterFormModal>
       )}
       <PartialReport />
