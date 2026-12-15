@@ -433,13 +433,13 @@ export default function MachineOilLeakage() {
     if (String(newLineId) === String(lineId)) return;
     if (
       unsavedCount > 0 &&
-      !await confirmAction({ type: "warning", message: `${unsavedCount} unsaved change(s) will be lost. Continue?`, confirmText: "Yes, Continue" })
+      !confirmAction({ type: "warning", message: `${unsavedCount} unsaved change(s) will be lost. Continue?`, confirmText: "Yes, Continue" })
     ) {
       return;
     }
     setChanges({});
     setSlots(emptySlots());
-    setMonth(newMonth);
+    // setMonth(newMonth);
   };
 
 
