@@ -28,8 +28,8 @@ const PARTIAL_SAVE_KEY = "partialDefectSaves";
 
 // startNew / onClose / onSaved: optional, so other forms (Defect Correction Master) can open this same
 // Add New Defect modal (same fields, validation and save as here). Without them this is the normal
-// Defect Master screen.
-export default function Form({ startNew = false, onClose = null, onSaved = null }) {
+// Defect Master screen. defaultGroupId pre-selects the Defect Group of a new defect (Inline Quality report).
+export default function Form({ startNew = false, onClose = null, onSaved = null, defaultGroupId = "" }) {
   const [form, setForm] = useState(false);
   const [partialReportOpen, setPartialReportOpen] = useState(false);
   const [partialSaves, setPartialSaves] = useState([]);
@@ -264,10 +264,16 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
     setForm(true);
     setName("");
     setCode("");
-    setDefectGroupId("");
+    setDefectGroupId(defaultGroupId || "");
     setActive(true);
     setErrors({});
   };
+
+  // The default group may only arrive after the form opened (its list loads in the background).
+  useEffect(() => {
+    if (startNew && defaultGroupId && !id) setDefectGroupId((current) => current || defaultGroupId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultGroupId]);
 
   function onDataClick(id) {
     setId(id);

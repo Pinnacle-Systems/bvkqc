@@ -35,7 +35,7 @@ async function get(req) {
         include: withLine,
         orderBy: { id: "asc" },
     });
-    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.machineMaster, ["MachineOilLeakage"]) };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.machineMaster, ["MachineOilLeakage", "InlineQualityReportRow"]) };
 }
 
 async function getOne(id) {
@@ -63,7 +63,7 @@ async function getSearch(req) {
         include: withLine,
         orderBy: { id: "asc" },
     })
-    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.machineMaster, ["MachineOilLeakage"]) };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.machineMaster, ["MachineOilLeakage", "InlineQualityReportRow"]) };
 }
 
 async function create(body) {
@@ -133,6 +133,8 @@ async function remove(id) {
     // Entries keep their machine; editing a machine stays allowed, deleting it does not.
     const entries = await prisma.machineOilLeakage.count({ where: { machineId: parseInt(id) } });
     if (entries > 0) return fail("Cannot delete: this machine has oil leakage entries");
+    const reports = await prisma.inlineQualityReportRow.count({ where: { machineId: parseInt(id) } });
+    if (reports > 0) return fail("Cannot delete: this machine is used in an Inline Quality 7 Point Report");
     const data = await prisma.machineMaster.delete({
         where: { id: parseInt(id) },
     })

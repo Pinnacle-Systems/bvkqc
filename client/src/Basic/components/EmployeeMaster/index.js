@@ -56,7 +56,15 @@ import imageDefault from "../../../assets/default-dp.png";
 import { useGetBranchQuery } from "../../../redux/services/BranchMasterService";
 import { confirmDelete, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 const MODEL = "Employee Master";
-export default function Form() {
+/**
+ * Employee Master page. Optional props let other screens (Inline Quality 7 Point Report) reuse its
+ * "Add New Employee" form, like State Master does for City Master:
+ *   startNew           open straight into the Add New Employee form and hide the list page
+ *   onClose            called when that form closes (any way)
+ *   onSaved            called with the new employee's id after an employee is added
+ *   defaultCategoryId  Employee Category pre-selected in the new form
+ */
+export default function Form({ startNew = false, onClose = null, onSaved = null, defaultCategoryId = "" } = {}) {
   const [view, setView] = useState("table");
   const [form, setForm] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -327,6 +335,7 @@ export default function Form() {
         returnData = await callback(formData).unwrap();
       }
       setId(returnData.data.id);
+      if (text === "Added" && onSaved && returnData.data.id) onSaved(returnData.data.id);
       toast.success(text + "Successfully");
       setSearchValue("");
       setStep(1);
@@ -471,6 +480,26 @@ export default function Form() {
         setRejoinReason("");
   };
 
+  // Embedded use: open the Add New Employee form as soon as the component mounts, and tell the
+  // caller when that form has been closed again.
+  const embeddedFormWasOpen = useRef(false);
+  useEffect(() => {
+    if (startNew) {
+      onNew();
+      if (defaultCategoryId) setEmployeeCategory(defaultCategoryId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
+  useEffect(() => {
+    if (!startNew) return;
+    if (form) embeddedFormWasOpen.current = true;
+    else if (embeddedFormWasOpen.current) {
+      embeddedFormWasOpen.current = false;
+      if (onClose) onClose();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, startNew]);
+
   function onDataClick(id) {
     setId(id);
     setForm(true);
@@ -538,6 +567,7 @@ export default function Form() {
   return (
     <div onKeyDown={handleKeyDown} className="px-0">
       {/* Header Section */}
+      {!startNew && (
       <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
         <h1 className="text-[17px] font-bold text-gray-800">Employee Master</h1>
         <div className="flex items-center gap-3">
@@ -577,7 +607,9 @@ export default function Form() {
           </button>
         </div>
       </div>
+      )}
 
+      {!startNew && (
       <div className="w-full">
           {view === "table" ? (
             <CompactMasterTable
@@ -659,6 +691,7 @@ export default function Form() {
             </div>
           )}
       </div>
+      )}
    {form && (
   <Modal
     isOpen={form}
@@ -688,11 +721,11 @@ export default function Form() {
                     ref={input3Ref}
                     name="Branches"
                     options={dropDownListObject(
-                      id
+                      (id
                         ? branchList?.data
                         : branchList?.data?.filter(
                             (item) => item.active
-                          ),
+                          )) || [],
                       "branchName",
                       "id"
                     )}

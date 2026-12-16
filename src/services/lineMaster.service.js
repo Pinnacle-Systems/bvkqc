@@ -12,7 +12,7 @@ async function get(req) {
       Company: true,
     },
   });
-  return { statusCode: 0, data: await withChildRecordFlag(data, prisma.lineMaster, ["Allocation", "InchargeLineListMaster", "AqlInspection", "SAqlInspection"]) };
+  return { statusCode: 0, data: await withChildRecordFlag(data, prisma.lineMaster, ["Allocation", "InchargeLineListMaster", "AqlInspection", "SAqlInspection", "InlineQualityReport"]) };
 }
 
 // A line is referenced by allocations, incharge/line lists and AQL inspections. Returns the
@@ -42,7 +42,7 @@ async function getOne(id) {
     },
     include: {
       Company: true,
-      _count: { select: { MachineOilLeakage: true } },
+      _count: { select: { MachineMaster: true } },
     },
   });
   if (!data) return NoRecordFound("Line Master");
@@ -94,7 +94,7 @@ async function getSearch(req) {
     },
   });
 
-  return { statusCode: 0, data: await withChildRecordFlag(data, prisma.lineMaster, ["Allocation", "InchargeLineListMaster", "AqlInspection", "SAqlInspection"]) };
+  return { statusCode: 0, data: await withChildRecordFlag(data, prisma.lineMaster, ["Allocation", "InchargeLineListMaster", "AqlInspection", "SAqlInspection", "InlineQualityReport"]) };
 }
 // Same response shape as the other masters: { statusCode: 1, message } on a validation failure.
 const fail = (message) => ({ statusCode: 1, message });
@@ -185,6 +185,10 @@ async function remove(id) {
   const machines = await prisma.machineMaster.count({ where: { lineId: parseInt(id) } });
   if (machines > 0) {
     return fail(`Cannot delete: ${machines} machine${machines > 1 ? "s are" : " is"} on this line`);
+  }
+  const reports = await prisma.inlineQualityReport.count({ where: { lineId: parseInt(id) } });
+  if (reports > 0) {
+    return fail(`Cannot delete: this line is used in ${reports} Inline Quality 7 Point Report${reports > 1 ? "s" : ""}`);
   }
   const data = await prisma.lineMaster.delete({
     where: {

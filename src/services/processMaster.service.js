@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { NoRecordFound } from '../configs/Responses.js';
+import { withChildRecordFlag } from './childRecords.js';
 
 const prisma = new PrismaClient()
 
@@ -11,9 +12,10 @@ const toCompanyId = (value) => {
 // Same response shape as the other masters: { statusCode: 0, data } / { statusCode: 1, message }
 const fail = (message) => ({ statusCode: 1, message });
 
-// Nothing in the schema references a Process yet, so a process can always be deleted.
-// When a table starts pointing at Process, add its relation name to withChildRecordFlag
-// here and to the delete guard in remove(), as Machine Master does.
+// A process is referenced by the rows of Inline Quality 7 Point Reports (as the operation).
+// When another table starts pointing at Process, add its relation name to the lists below
+// and to the delete guard in remove(), as Machine Master does.
+const CHILD_RELATIONS = ["InlineQualityReportRow"];
 
 async function get(req) {
     const { companyId, active } = req.query
@@ -24,7 +26,7 @@ async function get(req) {
         },
         orderBy: { id: "asc" },
     });
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.process, CHILD_RELATIONS) };
 }
 
 async function getOne(id) {
@@ -32,6 +34,7 @@ async function getOne(id) {
         where: { id: parseInt(id) },
     })
     if (!data) return NoRecordFound("Process");
+    // Editing stays allowed for a process in use; deleting is blocked by the list flag and remove().
     return { statusCode: 0, data: { ...data, childRecord: 0 } };
 }
 
@@ -49,7 +52,7 @@ async function getSearch(req) {
         },
         orderBy: { id: "asc" },
     })
-    return { statusCode: 0, data };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.process, CHILD_RELATIONS) };
 }
 
 async function create(body) {
@@ -110,6 +113,8 @@ async function update(id, body) {
 }
 
 async function remove(id) {
+    const reports = await prisma.inlineQualityReportRow.count({ where: { operationId: parseInt(id) } });
+    if (reports > 0) return fail("Cannot delete: this process is used in an Inline Quality 7 Point Report");
     const data = await prisma.process.delete({
         where: { id: parseInt(id) },
     })

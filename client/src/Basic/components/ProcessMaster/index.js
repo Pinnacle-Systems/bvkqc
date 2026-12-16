@@ -24,8 +24,13 @@ const TABLE_COLUMNS = [
 /**
  * Process Master: process list with Add / View / Edit / Delete.
  * Built on the same pieces as Machine Master (CompactMasterTable + CompactMasterFormModal).
+ *
+ * Optional props let other screens (Inline Quality 7 Point Report) reuse its "Add New Process" modal:
+ *   startNew  open straight into the Add New Process modal and hide the list page
+ *   onClose   called when that modal closes (any way)
+ *   onSaved   called with the new process's id after a process is added
  */
-export default function Form() {
+export default function Form({ startNew = false, onClose = null, onSaved = null } = {}) {
   const [form, setForm] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
   const [id, setId] = useState("");
@@ -86,7 +91,14 @@ export default function Form() {
     setForm(false);
     setId("");
     syncFormWithDb(undefined);
+    if (onClose) onClose();
   };
+
+  // Embedded use: open the Add New Process modal as soon as the component mounts.
+  useEffect(() => {
+    if (startNew) onNew();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
 
   const validateData = (data) => Boolean(data.name && data.code);
 
@@ -103,6 +115,7 @@ export default function Form() {
         return;
       }
       toast.success(`${text} Successfully`);
+      if (text === "Added" && onSaved && returnData?.data?.id) onSaved(returnData.data.id);
       if (nextProcess === "new") {
         onNew();
         focusFirstInput();
@@ -235,6 +248,7 @@ export default function Form() {
 
   return (
     <div onKeyDown={handleKeyDown} className="px-0">
+      {!startNew && (
       <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
         <h1 className="text-[17px] font-bold text-gray-800">Process Master</h1>
         <button
@@ -244,7 +258,9 @@ export default function Form() {
           + Add New Process
         </button>
       </div>
+      )}
 
+      {!startNew && (
       <div className="w-full">
         <CompactMasterTable
           columns={TABLE_COLUMNS}
@@ -256,6 +272,7 @@ export default function Form() {
           onDelete={deleteData}
         />
       </div>
+      )}
 
       {form && (
         <CompactMasterFormModal

@@ -151,7 +151,7 @@ async function get(req) {
     let finYearDate = await getFinYearStartTimeEndTime(finYearId);
     console.log(finYearDate,"finYearDate")
     let Regno = finYearDate ? (await getEmployeeId(branchId,finYearDate?.startDateStartTime, finYearDate?.endDateEndTime)) : "";
-    const rows = await withChildRecordFlag(data, xprisma.employee, ["User", "LineMaster", "AqlInspection", "SAqlInspection", "lineAllocationsByEmpId", "lineAllocationsByUserId"]);
+    const rows = await withChildRecordFlag(data, xprisma.employee, ["User", "LineMaster", "AqlInspection", "SAqlInspection", "lineAllocationsByEmpId", "lineAllocationsByUserId", "InlineQualityReportRow"]);
     return { statusCode: 0, data: rows.map((item) => exclude({ ...item }, ["image"])),Regno };
 }
 
@@ -225,7 +225,7 @@ async function getSearch(req) {
             EmployeeCategory: true
         }
     })
-    const rows = await withChildRecordFlag(data, xprisma.employee, ["User", "LineMaster", "AqlInspection", "SAqlInspection", "lineAllocationsByEmpId", "lineAllocationsByUserId"]);
+    const rows = await withChildRecordFlag(data, xprisma.employee, ["User", "LineMaster", "AqlInspection", "SAqlInspection", "lineAllocationsByEmpId", "lineAllocationsByUserId", "InlineQualityReportRow"]);
     return { statusCode: 0, data: rows.map((item) => exclude({ ...item }, ["image"])) };
 }
 

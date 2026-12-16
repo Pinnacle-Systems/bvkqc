@@ -8,6 +8,7 @@ async function get(req, res, next) {
         console.log(res.statusCode);
     } catch (err) {
         console.error(`Error `, err.message);
+        res.status(500).json({ statusCode: 1, message: err.message });
     }
 }
 
@@ -17,6 +18,7 @@ async function getOne(req, res, next) {
         console.log(res.statusCode);
     } catch (err) {
         console.error(`Error`, err.message);
+        res.status(500).json({ statusCode: 1, message: err.message });
     }
 }
 
@@ -26,6 +28,7 @@ async function getSearch(req, res, next) {
         console.log(res.statusCode);
     } catch (err) {
         console.error(`Error`, err.message);
+        res.status(500).json({ statusCode: 1, message: err.message });
     }
 }
 
@@ -40,6 +43,8 @@ async function create(req, res, next) {
                 res.statusCode = 200;
                 res.json({ statusCode: 1, message: `${error.meta.target.split("_")[1].toUpperCase()} Already exists` })
                 console.log(res.statusCode)
+            } else {
+                res.json({ statusCode: 1, message: error.message })
             }
         } else {
             res.json({ statusCode: 1, message: error.message })
@@ -58,6 +63,8 @@ async function update(req, res, next) {
                 res.statusCode = 200;
                 res.json({ statusCode: 1, message: `${error.meta.target.split("_")[1].toUpperCase()} Already exists` })
                 console.log(res.statusCode)
+            } else {
+                res.json({ statusCode: 1, message: error.message })
             }
         } else {
             res.json({ statusCode: 1, message: error.message })
@@ -78,6 +85,9 @@ async function remove(req, res, next) {
         else if (error.code === "P2003") {
             res.statusCode = 200;
             res.json({ statusCode: 1, message: "Child record Exists" })
+        }
+        else {
+            res.json({ statusCode: 1, message: error.message })
         }
         console.error(`Error`, error.message);
     }
