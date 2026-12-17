@@ -229,6 +229,7 @@ model Employee {
   AqlInspection           AqlInspection[]
   SAqlInspection          SAqlInspection[]
   InlineQualityReportRow  InlineQualityReportRow[]
+  CriticalCheckPointReport CriticalCheckPointReport[]
 }
 
 model FinYear {
@@ -1013,6 +1014,7 @@ model Defect {
   InlineQualityReport        InlineQualityReport[]        @relation("InlineQualityReportCap")
   InlineQualityReportRow     InlineQualityReportRow[]     @relation("InlineQualityRowCap")
   InlineQualityRowSlotDefect InlineQualityRowSlotDefect[]
+  CriticalCheckPointReportRow CriticalCheckPointReportRow[]
 }
 
 model DefectCorrection {
@@ -1127,6 +1129,7 @@ model MachineMaster {
   updatedAt              DateTime                 @updatedAt
   MachineOilLeakage      MachineOilLeakage[]
   InlineQualityReportRow InlineQualityReportRow[]
+  CriticalCheckPointReport CriticalCheckPointReport[]
 
   @@unique([companyId, code])
   @@index([lineId])
@@ -1141,6 +1144,8 @@ model Process {
   createdAt              DateTime                 @default(now())
   updatedAt              DateTime                 @updatedAt
   InlineQualityReportRow InlineQualityReportRow[]
+  CriticalCheckPointReport    CriticalCheckPointReport[]
+  CriticalCheckPointReportRow CriticalCheckPointReportRow[]
 
   @@unique([companyId, code])
 }
@@ -1245,5 +1250,53 @@ model InlineQualityRowSlotDefect {
   count    Int
 
   @@unique([slotId, defectId])
+  @@index([defectId])
+}
+
+// Critical Check Point Report: one header per sheet (team / machine, employee, operation, style, date, colour)
+// and a row per hourly check (hour range, check qty, operation, defect, ok pcs, total defect, rectified, sup sign).
+// Rows are removed with their report; masters used by a report cannot be deleted.
+model CriticalCheckPointReport {
+  id          Int                           @id @default(autoincrement())
+  companyId   Int
+  reportDate  DateTime                      @db.Date
+  machineId   Int
+  Machine     MachineMaster                 @relation(fields: [machineId], references: [id])
+  employeeId  Int
+  Employee    Employee                      @relation(fields: [employeeId], references: [id])
+  operationId Int
+  Operation   Process                       @relation(fields: [operationId], references: [id])
+  styleNo     String
+  colour      String
+  createdAt   DateTime                      @default(now())
+  updatedAt   DateTime                      @updatedAt
+  Rows        CriticalCheckPointReportRow[]
+
+  @@index([companyId, reportDate])
+  @@index([machineId])
+  @@index([employeeId])
+  @@index([operationId])
+}
+
+model CriticalCheckPointReportRow {
+  id          Int                      @id @default(autoincrement())
+  reportId    Int
+  Report      CriticalCheckPointReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  rowNo       Int
+  // "HH:mm" on the 24 hour clock, so 8:30 - 19:30 is stored as "08:30" and "19:30"
+  hourFrom    String
+  hourTo      String
+  chkQty      Int
+  operationId Int
+  Operation   Process                  @relation(fields: [operationId], references: [id])
+  defectId    Int
+  Defect      Defect                   @relation(fields: [defectId], references: [id])
+  okPcs       Int
+  totalDefect Int
+  rectified   String?
+  supSign     String?
+
+  @@index([reportId])
+  @@index([operationId])
   @@index([defectId])
 }
