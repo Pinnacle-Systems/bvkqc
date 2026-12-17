@@ -83,6 +83,7 @@ const SAVED = {
     {
       id: 7, machineId: 1, operatorId: 10, operationId: 5, spi: "10", needleType: "S/N", needleSize: "9",
       needleChangeTime: "11:10", fault: "SB", capDefectId: 4, slots: { 1: 3, 4: 0, 8: 12 },
+      slotDefects: { 1: [{ defectId: 3, count: 3 }], 8: [{ defectId: 3, count: 12 }] },
     },
   ],
 };
@@ -312,6 +313,18 @@ test("Save: confirmation popup, then POST of the header and only the filled rows
   fireEvent.change(screen.getByLabelText("Fault row 1"), { target: { value: "sb" } });
   await choose("Select CAP", "FABRIC DEFECTS");
 
+  // the 3 in 8:30 - 9:30 needs its defect reasons: saving is refused until they are entered
+  fireEvent.click(screen.getByText("Save"));
+  expect(await screen.findByText(/Row 1, 8:30 - 9:30: defect reasons are mandatory/)).toBeTruthy();
+  expect(screen.queryByText("Are you sure you want to save the details?")).toBeNull();
+  fireEvent.click(screen.getByTitle(/Mandatory/));
+  await screen.findByText("Required Total:");
+  fireEvent.click(screen.getByText("Select defect reason"));
+  fireEvent.click(await screen.findByText("DROP STITCHES", { selector: "li" }));
+  fireEvent.change(screen.getByLabelText("Value row 1"), { target: { value: "3" } });
+  fireEvent.click(popupButton("Save"));
+  await waitFor(() => expect(screen.queryByText("Required Total:")).toBeNull());
+
   fireEvent.click(screen.getByText("Save"));
   expect(await screen.findByText("Are you sure you want to save the details?")).toBeTruthy();
   expect(calls.some((c) => c.startsWith("POST"))).toBe(false); // not before confirming
@@ -333,7 +346,7 @@ test("Save: confirmation popup, then POST of the header and only the filled rows
   expect(bodies[0].rows).toEqual([
     {
       machineId: 1, operatorId: 10, operationId: 5, spi: "10", needleType: "S/N", needleSize: "9",
-      needleChangeTime: "11:10", fault: "SB", capDefectId: 4, slots: { 1: 3, 8: 0 }, slotDefects: {},
+      needleChangeTime: "11:10", fault: "SB", capDefectId: 4, slots: { 1: 3, 8: 0 }, slotDefects: { 1: [{ defectId: 3, count: 3 }] },
     },
   ]);
 
@@ -424,9 +437,11 @@ test("Defect Reasons popup: info icon on filled hourly cells, INLINE QUALITY def
   // no quantity, no icon; with a quantity the icon appears on that cell only
   expect(screen.queryByTitle("View Defect Reasons")).toBeNull();
   fireEvent.change(screen.getByLabelText("8:30 - 9:30 row 1"), { target: { value: "2" } });
-  expect(screen.getAllByTitle("View Defect Reasons")).toHaveLength(1);
+  // red = reasons still mandatory
+  expect(screen.getAllByTitle(/Mandatory/)).toHaveLength(1);
+  expect(screen.getByTitle(/Mandatory/).className).toMatch(/text-red-600/);
 
-  fireEvent.click(screen.getByTitle("View Defect Reasons"));
+  fireEvent.click(screen.getByTitle(/Mandatory/));
   expect(await screen.findByText("Required Total:")).toBeTruthy();
   expect(screen.getByText("Defect Reasons")).toBeTruthy();
 
@@ -458,6 +473,9 @@ test("Defect Reasons popup: info icon on filled hourly cells, INLINE QUALITY def
   fireEvent.click(popupButton("Save"));
   await waitFor(() => expect(screen.queryByText("Required Total:")).toBeNull());
 
+  // complete: the icon is no longer red
+  expect(screen.getByTitle("View Defect Reasons").className).not.toMatch(/text-red-600/);
+
   // reopening shows what was saved
   fireEvent.click(screen.getByTitle("View Defect Reasons"));
   expect(await screen.findByText("DROP STITCHES")).toBeTruthy();
@@ -466,7 +484,26 @@ test("Defect Reasons popup: info icon on filled hourly cells, INLINE QUALITY def
 
   // deleting the quantity drops its reasons and the icon
   fireEvent.change(screen.getByLabelText("8:30 - 9:30 row 1"), { target: { value: "" } });
-  expect(screen.queryByTitle("View Defect Reasons")).toBeNull();
+  expect(screen.queryByLabelText(/^Defect reasons/)).toBeNull();
+});
+
+test("Red info icon: every time-slot column and every row (also added rows) asks for its own reasons", async () => {
+  renderScreen();
+  await screen.findByText("T-SHIRT");
+  fireEvent.click(screen.getByText("+ Add New Report"));
+  await screen.findByText("Add New Report");
+
+  const labels = ["8:30 - 9:30", "9:30 - 10:30", "10:45 - 11:45", "11:45 - 12:45", "12:45 - 2:30", "2:30 - 3:30", "3:45 - 4:45", "4:45 - 5:30"];
+  expect(screen.queryByLabelText(/^Defect reasons/)).toBeNull(); // nothing permanent in the headers or empty cells
+  labels.forEach((label, i) => {
+    fireEvent.change(screen.getByLabelText(`${label} row 1`), { target: { value: "2" } });
+    expect(screen.getAllByLabelText(/^Defect reasons/)).toHaveLength(i + 1);
+    expect(screen.getByLabelText(`Defect reasons ${label} row 1`).className).toMatch(/text-red-600/);
+  });
+  fireEvent.click(popupButton("Add Row"));
+  fireEvent.change(screen.getByLabelText("10:45 - 11:45 row 11"), { target: { value: "1" } });
+  expect(screen.getByLabelText("Defect reasons 10:45 - 11:45 row 11").className).toMatch(/text-red-600/);
+  expect(screen.getAllByLabelText(/^Defect reasons/)).toHaveLength(9);
 });
 
 test("Defect Reasons popup: + Add New Defect opens the Defect Master form (INLINE QUALITY preselected) and selects the new defect", async () => {
@@ -475,7 +512,7 @@ test("Defect Reasons popup: + Add New Defect opens the Defect Master form (INLIN
   fireEvent.click(screen.getByText("+ Add New Report"));
   await screen.findByText("Add New Report");
   fireEvent.change(screen.getByLabelText("8:30 - 9:30 row 1"), { target: { value: "2" } });
-  fireEvent.click(screen.getByTitle("View Defect Reasons"));
+  fireEvent.click(screen.getByTitle(/Mandatory/));
   await screen.findByText("Required Total:");
 
   fireEvent.click(screen.getByText("Select defect reason"));

@@ -352,10 +352,15 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
     // Defect reasons saved on a cell must still add up to the number now typed in that cell.
     for (const { row, index } of filled) {
       for (const { slot, label } of TIME_SLOTS) {
-        const reasons = row.slotDefects[slot];
-        if (!reasons?.length) continue;
-        const reasonTotal = reasons.reduce((sum, r) => sum + Number(r.count), 0);
         const quantity = Number(row.slots[slot]) || 0;
+        if (quantity <= 0) continue;
+        const reasons = row.slotDefects[slot];
+        // A quantity in an hourly cell makes its defect reasons mandatory (the red info icon).
+        if (!reasons?.length) {
+          showError(`Row ${index + 1}, ${label}: defect reasons are mandatory for the quantity entered. Click the red info icon to add them.`);
+          return;
+        }
+        const reasonTotal = reasons.reduce((sum, r) => sum + Number(r.count), 0);
         if (reasonTotal !== quantity) {
           showError(`Row ${index + 1}, ${label}: defect reasons add up to ${reasonTotal} but the quantity is ${quantity}. Open the info icon to fix it.`);
           return;
@@ -648,16 +653,24 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
                         {Number(row.slots[slot]) > 0 && (() => {
                           const reasons = row.slotDefects[slot] || [];
                           const reasonTotal = reasons.reduce((sum, r) => sum + Number(r.count), 0);
-                          // grey: no reasons yet, blue: reasons match the quantity, amber: they no longer match
-                          const tone = !reasons.length
-                            ? "text-gray-400 hover:text-sky-700"
-                            : reasonTotal === Number(row.slots[slot])
-                              ? "text-sky-600"
-                              : "text-amber-500";
+                          // red: reasons still mandatory (none yet, or they no longer add up to the quantity);
+                          // blue: reasons complete. Read-only screens never ask for anything.
+                          const complete = reasons.length > 0 && reasonTotal === Number(row.slots[slot]);
+                          const tone = complete
+                            ? "text-sky-600"
+                            : readOnly
+                              ? "text-gray-400 hover:text-sky-700"
+                              : "text-red-600 hover:text-red-700";
                           return (
                             <button
                               type="button"
-                              title="View Defect Reasons"
+                              title={
+                                complete || readOnly
+                                  ? "View Defect Reasons"
+                                  : reasons.length
+                                    ? `Mandatory: defect reasons must add up to ${row.slots[slot]}. Click to fix.`
+                                    : `Mandatory: enter the defect reasons for this quantity (total ${row.slots[slot]}). Click to add.`
+                              }
                               aria-label={`Defect reasons ${label} row ${index + 1}`}
                               onClick={() => setDefectCell({ row: index, slot })}
                               className={`shrink-0 p-0.5 rounded hover:bg-sky-50 ${tone}`}
