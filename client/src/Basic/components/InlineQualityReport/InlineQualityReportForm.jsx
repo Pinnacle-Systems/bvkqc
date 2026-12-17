@@ -141,8 +141,8 @@ const DateField = ({ value, setValue, readOnly }) => (
 );
 
 /**
- * Add / Edit / View screen of one Inline Quality 7 Point Report: the three header sections
- * (order details, report details) above the machine / operator / operation grid.
+ * Add / Edit / View screen of one Inline Quality 7 Point Report: the header section
+ * (order details) above the machine / operator / operation grid.
  * `id` empty = new report. onClose() leaves the screen; onSaved() after a successful save.
  */
 export default function InlineQualityReportForm({ id = "", readOnly = false, onClose, onSaved, onEdit }) {
@@ -429,9 +429,9 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
   }
 
   return (
-    <div onKeyDown={handleKeyDown} ref={formRef} className="px-1">
+    <div onKeyDown={handleKeyDown} ref={formRef} className="px-1 h-full flex flex-col">
       {/* Title and actions */}
-      <div className="w-full flex flex-wrap justify-between gap-2 my-2 py-1 bg-white px-2 items-center">
+      <div className="w-full flex flex-wrap justify-between gap-2 my-1 md:my-2 py-1 bg-white px-2 items-center shrink-0">
         <div className="flex items-baseline gap-2">
           <h1 className="text-[17px] font-bold text-gray-800">Inline Quality 7 Point Report</h1>
           <span className="text-[12px] text-gray-500">{title}</span>
@@ -466,18 +466,16 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
         </div>
       </div>
 
-      {/* Header: order details 30% | report details 30%, the other 40% left free (stacked on small screens) */}
-      <div className="grid grid-cols-1 md:grid-cols-[30%_30%] gap-2 mb-2 [&_label]:font-semibold [&_label]:text-gray-800">
+      {/* Header: one full-width order details card. Desktop (lg+): all 7 fields in one equal-width row;
+          tablet (md, 768-1023px): exactly 4 per row; mobile: exactly 3 per row
+          (scrolls sideways only on very narrow screens). */}
+      <div className="mb-2 shrink-0 [&_label]:font-semibold [&_label]:text-gray-800">
         <HeaderCard title="Order Details">
-          <TextInput name="Style" value={header.style} setValue={setHeaderField("style")} required readOnly={readOnly} />
-          <div className="grid grid-cols-2 gap-x-3">
+          <div className="overflow-x-auto">
+          <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] md:grid-cols-[repeat(4,minmax(0,1fr))] lg:grid-cols-[repeat(7,minmax(0,1fr))] gap-x-2 sm:gap-x-3 lg:gap-x-2 min-w-[320px] [&>div]:min-w-0 [&>div]:mb-2">
+            <TextInput name="Style" value={header.style} setValue={setHeaderField("style")} required readOnly={readOnly} />
             <TextInput name="IO No" value={header.ioNo} setValue={setHeaderField("ioNo")} readOnly={readOnly} />
             <TextInput name="Colour" value={header.colour} setValue={setHeaderField("colour")} readOnly={readOnly} />
-          </div>
-        </HeaderCard>
-
-        <HeaderCard title="Report Details">
-          <div className="grid grid-cols-2 gap-x-3">
             <DateField value={header.reportDate} setValue={setHeaderField("reportDate")} readOnly={readOnly} />
             <SearchableDropdown
               name="Line No"
@@ -490,16 +488,15 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
               required
               readOnly={readOnly}
             />
-          </div>
-          <div className="grid grid-cols-2 gap-x-3">
             <TextInput name="Product" value={header.product} setValue={setHeaderField("product")} required readOnly={readOnly} />
             <TextInput name="Buyer Name" value={header.buyerName} setValue={setHeaderField("buyerName")} required readOnly={readOnly} />
+          </div>
           </div>
         </HeaderCard>
       </div>
 
       {/* Machine / operator / operation grid: scrolls both ways; S.No and Machine No stay on the left. */}
-      <div className="flex flex-col bg-white border border-sky-300 rounded h-[calc(100vh-390px)] min-h-[300px]">
+      <div className="flex flex-col bg-white border border-sky-300 rounded flex-1 min-h-[220px]">
         <div className="flex-1 overflow-auto custom-scrollbar">
           <table
             className="table-fixed text-[12px]"

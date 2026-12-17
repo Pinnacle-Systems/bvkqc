@@ -106,8 +106,8 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
   return (
     <>
 
-      <div className={`relative ${topMargin} bg-[f1f1f0] rounded-md`}>
-        <div className="flex justify-between items-center bg-[#f1f1f0]">
+      <div className={`relative ${topMargin} bg-[f1f1f0] rounded-md flex flex-col flex-1 min-h-0`}>
+        <div className="flex justify-between items-center bg-[#f1f1f0] shrink-0">
           <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide px-0.5 py-0.3">
             {(currentShowingTabs)?.map((tab, index) => (
               <div
@@ -218,9 +218,9 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
           </div>
         )}
 
-        <div className="mt-1">
+        <div className="mt-1 flex-1 min-h-0 overflow-y-auto">
           {(openTabs?.tabs)?.map((tab, index) => (
-            <div key={index} className={`${tab.active ? "block" : "hidden"}`}>
+            <div key={index} className={`${tab.active ? "block h-full" : "hidden"}`}>
               {tabs[tab.name]}
             </div>
           ))}

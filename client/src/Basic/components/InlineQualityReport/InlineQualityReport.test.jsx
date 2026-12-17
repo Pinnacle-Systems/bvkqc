@@ -183,9 +183,9 @@ test("Add screen: header sections, 18 grid columns, today's date, dynamic filter
   expect(await screen.findByText("Add New Report", { selector: "span" })).toBeTruthy();
 
   ["Style", "IO No", "Colour", "Product", "Buyer Name"].forEach((p) => expect(screen.getByPlaceholderText(p)).toBeTruthy());
-  // two header panels only: no Corrective Action section
+  // single header panel only (Report Details card removed): no Corrective Action section
   expect(screen.getByText("Order Details")).toBeTruthy();
-  expect(screen.getByText("Report Details")).toBeTruthy();
+  expect(screen.queryByText("Report Details")).toBeNull();
   expect(screen.queryByText(/Corrective Action/)).toBeNull();
   expect(document.querySelector('input[type="date"]').value).toBe(today());
 
