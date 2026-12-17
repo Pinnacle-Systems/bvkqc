@@ -14,6 +14,8 @@ import {
   SizeMaster,
   LocationMaster,
   MachineMaster,
+  ProcessMaster,
+  InlineQualityReport,
   MachineOilLeakage,
   PageGroupMaster,
   CompanyMaster,
@@ -56,7 +58,9 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
     "PAGE GROUP MASTER": <PageGroupMaster />,
     "COUNTRY MASTER": <CountryMaster />,
     "MACHINE MASTER": <MachineMaster />,
+    "PROCESS MASTER": <ProcessMaster />,
     "MACHINE OIL LEAKAGE REPORT": <MachineOilLeakage />,
+    "INLINE QUALITY 7 POINT REPORT": <InlineQualityReport />,
     "STATE MASTER": <StateMaster />,
     "CITY MASTER": <CityMaster />,
     "DEPARTMENT MASTER": <DepartmentMaster />,
@@ -102,8 +106,8 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
   return (
     <>
 
-      <div className={`relative ${topMargin} bg-[f1f1f0] rounded-md`}>
-        <div className="flex justify-between items-center bg-[#f1f1f0]">
+      <div className={`relative ${topMargin} bg-[f1f1f0] rounded-md flex flex-col flex-1 min-h-0`}>
+        <div className="flex justify-between items-center bg-[#f1f1f0] shrink-0">
           <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide px-0.5 py-0.3">
             {(currentShowingTabs)?.map((tab, index) => (
               <div
@@ -214,9 +218,9 @@ const ActiveTabList = ({ topMargin = "mt-[55px]" }) => {
           </div>
         )}
 
-        <div className="mt-1">
+        <div className="mt-1 flex-1 min-h-0 overflow-y-auto">
           {(openTabs?.tabs)?.map((tab, index) => (
-            <div key={index} className={`${tab.active ? "block" : "hidden"}`}>
+            <div key={index} className={`${tab.active ? "block h-full" : "hidden"}`}>
               {tabs[tab.name]}
             </div>
           ))}

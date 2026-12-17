@@ -28,7 +28,7 @@ async function get(req) {
         include: includeGroup,
         orderBy: { id: "asc" },
     });
-    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.defect, ["DefectCorrection", "SSampleMeasurement"]) };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.defect, ["DefectCorrection", "SSampleMeasurement", "InlineQualityReport", "InlineQualityReportRow", "InlineQualityRowSlotDefect"]) };
 }
 
 
@@ -36,11 +36,16 @@ async function get(req) {
 // message when it is in use (naming up to 5 defect corrections), otherwise null.
 async function deleteBlockMessage(id) {
     const defectId = parseInt(id);
-    const [correctionCount, measurementCount] = await Promise.all([
+    const [correctionCount, measurementCount, reportCount] = await Promise.all([
         prisma.defectCorrection.count({ where: { defectId } }),
         prisma.sSampleMeasurement.count({ where: { defectId } }),
+        // Inline Quality 7 Point Report: as a row's CAP or a report's corrective action.
+        Promise.all([
+            prisma.inlineQualityReportRow.count({ where: { capDefectId: defectId } }),
+            prisma.inlineQualityReport.count({ where: { capDefectId: defectId } }),
+        ]).then((counts) => counts.reduce((sum, n) => sum + n, 0)),
     ]);
-    if (!correctionCount && !measurementCount) return null;
+    if (!correctionCount && !measurementCount && !reportCount) return null;
     const used = [];
     if (correctionCount) {
         const rows = await prisma.defectCorrection.findMany({ where: { defectId }, select: { name: true }, take: 5 });
@@ -48,6 +53,7 @@ async function deleteBlockMessage(id) {
         used.push(`Defect Correction: ${rows.map((r) => r.name).join(", ")}${more}`);
     }
     if (measurementCount) used.push(`Sample Measurement (${measurementCount} record${measurementCount > 1 ? "s" : ""})`);
+    if (reportCount) used.push("Inline Quality 7 Point Report");
     return `Cannot delete this Defect Master because it is currently associated with ${used.join("; ")}.`;
 }
 
@@ -77,7 +83,7 @@ async function getSearch(req) {
         include: includeGroup,
         orderBy: { id: "asc" },
     })
-    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.defect, ["DefectCorrection", "SSampleMeasurement"]) };
+    return { statusCode: 0, data: await withChildRecordFlag(data, prisma.defect, ["DefectCorrection", "SSampleMeasurement", "InlineQualityReport", "InlineQualityReportRow", "InlineQualityRowSlotDefect"]) };
 }
 
 // Shared checks for create / update. Returns an error message, or null when valid.

@@ -228,6 +228,7 @@ model Employee {
   lineAllocationsByUserId LineAllocationInchargeMaster[] @relation("userIdRelation")
   AqlInspection           AqlInspection[]
   SAqlInspection          SAqlInspection[]
+  InlineQualityReportRow  InlineQualityReportRow[]
 }
 
 model FinYear {
@@ -852,6 +853,7 @@ model LineMaster {
   AqlInspection          AqlInspection[]
   SAqlInspection         SAqlInspection[]
   MachineMaster          MachineMaster[]
+  InlineQualityReport    InlineQualityReport[]
 }
 
 model Product {
@@ -999,14 +1001,18 @@ model InchargeLineListMaster {
 }
 
 model Defect {
-  id                 Int                  @id @default(autoincrement())
-  name               String
-  code               String?
-  active             Boolean              @default(true)
-  DefectGroup        DefectGroup?         @relation(fields: [defectGroupId], references: [id])
-  defectGroupId      Int?
-  DefectCorrection   DefectCorrection[]
-  SSampleMeasurement SSampleMeasurement[]
+  id                         Int                          @id @default(autoincrement())
+  name                       String
+  code                       String?
+  active                     Boolean                      @default(true)
+  DefectGroup                DefectGroup?                 @relation(fields: [defectGroupId], references: [id])
+  defectGroupId              Int?
+  DefectCorrection           DefectCorrection[]
+  SSampleMeasurement         SSampleMeasurement[]
+  // Inline Quality 7 Point Report: the report's corrective action and a row's CAP.
+  InlineQualityReport        InlineQualityReport[]        @relation("InlineQualityReportCap")
+  InlineQualityReportRow     InlineQualityReportRow[]     @relation("InlineQualityRowCap")
+  InlineQualityRowSlotDefect InlineQualityRowSlotDefect[]
 }
 
 model DefectCorrection {
@@ -1108,21 +1114,35 @@ model SSampleValue {
 }
 
 model MachineMaster {
-  id                Int                 @id @default(autoincrement())
-  name              String
-  code              String
-  active            Boolean             @default(true)
-  companyId         Int
+  id                     Int                      @id @default(autoincrement())
+  name                   String
+  code                   String
+  active                 Boolean                  @default(true)
+  companyId              Int
   // Line the machine stands on. Optional in the database so machines made before lines
   // existed keep working; the Machine Master form asks for it.
-  lineId            Int?
-  Line              LineMaster?         @relation(fields: [lineId], references: [id])
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
-  MachineOilLeakage MachineOilLeakage[]
+  lineId                 Int?
+  Line                   LineMaster?              @relation(fields: [lineId], references: [id])
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+  MachineOilLeakage      MachineOilLeakage[]
+  InlineQualityReportRow InlineQualityReportRow[]
 
   @@unique([companyId, code])
   @@index([lineId])
+}
+
+model Process {
+  id                     Int                      @id @default(autoincrement())
+  name                   String
+  code                   String
+  active                 Boolean                  @default(true)
+  companyId              Int
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+  InlineQualityReportRow InlineQualityReportRow[]
+
+  @@unique([companyId, code])
 }
 
 model DefectGroup {
@@ -1149,4 +1169,81 @@ model MachineOilLeakage {
 
   @@unique([companyId, machineId, reportDate])
   @@index([companyId, reportDate])
+}
+
+// Inline Quality 7 Point Report: one header per sheet, a row per machine / operator / operation, and one
+// slot per hourly column holding the whole number entered there (the 8 time windows are a fixed part of the sheet).
+// Rows and slots are removed with their report; masters used by a report cannot be deleted.
+model InlineQualityReport {
+  id          Int                      @id @default(autoincrement())
+  companyId   Int
+  reportDate  DateTime                 @db.Date
+  lineId      Int
+  Line        LineMaster               @relation(fields: [lineId], references: [id])
+  style       String
+  ioNo        String?
+  colour      String?
+  product     String
+  buyerName   String
+  capDefectId Int?
+  CapDefect   Defect?                  @relation("InlineQualityReportCap", fields: [capDefectId], references: [id], onDelete: Restrict)
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+  Rows        InlineQualityReportRow[]
+
+  @@index([companyId, reportDate])
+  @@index([lineId])
+  @@index([capDefectId])
+}
+
+model InlineQualityReportRow {
+  id               Int                    @id @default(autoincrement())
+  reportId         Int
+  Report           InlineQualityReport    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  rowNo            Int
+  machineId        Int
+  Machine          MachineMaster          @relation(fields: [machineId], references: [id])
+  operatorId       Int
+  Operator         Employee               @relation(fields: [operatorId], references: [id])
+  operationId      Int
+  Operation        Process                @relation(fields: [operationId], references: [id])
+  spi              String?
+  needleType       String?
+  needleSize       String?
+  needleChangeTime String?
+  fault            String?
+  capDefectId      Int?
+  CapDefect        Defect?                @relation("InlineQualityRowCap", fields: [capDefectId], references: [id], onDelete: Restrict)
+  Slots            InlineQualityRowSlot[]
+
+  @@index([reportId])
+  @@index([machineId])
+  @@index([operatorId])
+  @@index([operationId])
+  @@index([capDefectId])
+}
+
+model InlineQualityRowSlot {
+  id      Int                          @id @default(autoincrement())
+  rowId   Int
+  Row     InlineQualityReportRow       @relation(fields: [rowId], references: [id], onDelete: Cascade)
+  slot    Int
+  count   Int
+  // The defect reasons behind this hourly number (their counts add up to `count`); removed with the slot.
+  Defects InlineQualityRowSlotDefect[]
+
+  @@unique([rowId, slot])
+}
+
+// One defect reason and its quantity inside an hourly slot (Defect Reasons popup on the report).
+model InlineQualityRowSlotDefect {
+  id       Int                  @id @default(autoincrement())
+  slotId   Int
+  Slot     InlineQualityRowSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  defectId Int
+  Defect   Defect               @relation(fields: [defectId], references: [id], onDelete: Restrict)
+  count    Int
+
+  @@unique([slotId, defectId])
+  @@index([defectId])
 }

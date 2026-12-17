@@ -42,6 +42,8 @@ export default function Form({
   deleteId,
   deleteLabel,
   defaultLineId = "",
+  // Size the embedded form to its fields instead of filling the modal it sits in.
+  fitContent = false,
 } = {}) {
   const [form, setForm] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
@@ -379,7 +381,7 @@ export default function Form({
   // ---------- Embedded add / edit ----------
   if (onSuccess) {
     return (
-      <div onKeyDown={handleKeyDown} className="h-full flex flex-col bg-gray-200">
+      <div onKeyDown={handleKeyDown} className={`${fitContent ? "" : "h-full "}flex flex-col bg-gray-200`}>
         <div className="border-b py-2 px-4 mx-3 flex mt-4 justify-between items-center sticky top-0 z-10 bg-white">
           <h2 className="text-lg px-2 py-0.5 font-semibold text-gray-800">
             {editId ? "Edit Machine" : "Add New Machine"}
@@ -405,7 +407,7 @@ export default function Form({
           </div>
         </div>
         <div className="flex-1 p-3">
-          <div className="bg-white p-3 rounded-md border border-gray-200 h-full">{formBody}</div>
+          <div className={`bg-white p-3 rounded-md border border-gray-200${fitContent ? "" : " h-full"}`}>{formBody}</div>
         </div>
       </div>
     );

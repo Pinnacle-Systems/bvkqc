@@ -32,9 +32,10 @@ const TABLE_COLUMNS = [
  * - Embedded form (onSuccess given): add a line, or edit `editId`, from inside another
  *   screen's modal (e.g. "+ Add New Line" in Machine Master). onSuccess(lineId) is called
  *   after a successful save.
+ *   fitContent: size the embedded form to its fields instead of filling the modal it sits in.
  * - Embedded delete (deleteId given): confirm and delete one line.
  */
-export default function LineMaster({ onSuccess, onClose, editId, deleteId, deleteLabel } = {}) {
+export default function LineMaster({ onSuccess, onClose, editId, deleteId, deleteLabel, fitContent = false } = {}) {
   const [form, setForm] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
   const [id, setId] = useState(editId || deleteId || "");
@@ -59,7 +60,16 @@ export default function LineMaster({ onSuccess, onClose, editId, deleteId, delet
     data: allData,
     isLoading,
     isFetching,
+    isError,
+    error,
   } = useGetLineMasterQuery({ params, searchParams: "" });
+
+  useEffect(() => {
+    if (isError) {
+      console.error("Line Master list failed to load", error);
+      toast.error(error?.data?.message || "Unable to load Line Master list");
+    }
+  }, [isError, error]);
 
   const {
     data: singleData,
@@ -346,7 +356,7 @@ export default function LineMaster({ onSuccess, onClose, editId, deleteId, delet
   // ---------- Embedded add / edit ----------
   if (onSuccess) {
     return (
-      <div onKeyDown={handleKeyDown} className="h-full flex flex-col bg-gray-200">
+      <div onKeyDown={handleKeyDown} className={`${fitContent ? "" : "h-full "}flex flex-col bg-gray-200`}>
         <div className="border-b py-2 px-4 mx-3 flex mt-4 justify-between items-center sticky top-0 z-10 bg-white">
           <h2 className="text-lg px-2 py-0.5 font-semibold text-gray-800">
             {editId ? "Edit Line" : "Add New Line"}
@@ -372,7 +382,7 @@ export default function LineMaster({ onSuccess, onClose, editId, deleteId, delet
           </div>
         </div>
         <div className="flex-1 p-3">
-          <div className="bg-white p-3 rounded-md border border-gray-200 h-full">{formBody}</div>
+          <div className={`bg-white p-3 rounded-md border border-gray-200${fitContent ? "" : " h-full"}`}>{formBody}</div>
         </div>
       </div>
     );

@@ -72,7 +72,7 @@ const Home = () => {
               </div>
             </>
           ) : userRole === "MANUFACTURE" || userRole === "VENDOR" ? (
-            <div className="h-screen" onClick={handleCloseDropdowns}>
+            <div className="h-[100dvh] flex flex-col overflow-hidden" onClick={handleCloseDropdowns}>
               <Header
                 profile={profile}
                 setProfile={setProfile}
@@ -86,12 +86,12 @@ const Home = () => {
                 setIsMainDropdownOpen={setIsMainDropdownOpen}
               />
 
-              <div className="p-2">
+              <div className="p-2 flex-1 min-h-0 flex flex-col">
                 <ActiveTabList topMargin="mt-[47px]" />
               </div>
             </div>
           ) : (
-            <div className="h-screen" onClick={handleCloseDropdowns}>
+            <div className="h-[100dvh] flex flex-col overflow-hidden" onClick={handleCloseDropdowns}>
               <Header
                 profile={profile}
                 setProfile={setProfile}
@@ -105,7 +105,7 @@ const Home = () => {
                 setIsMainDropdownOpen={setIsMainDropdownOpen}
               />
 
-              <div className="p-2">
+              <div className="p-2 flex-1 min-h-0 flex flex-col">
                 <ActiveTabList topMargin="mt-[47px]" />
               </div>
             </div>
