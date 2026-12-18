@@ -35,7 +35,7 @@ export const OPERATOR_CATEGORY = "OPERATOR";
 // The hourly windows of the paper report. Slot numbers are what the server stores; each window holds a whole number.
 export const TIME_SLOTS = [
   { slot: 1, label: "8:30 - 9:30" },
-  { slot: 2, label: "9:30 - 10:30" },
+  { slot: 2, label: "9:30 - 10:30" }, 
   { slot: 3, label: "10:45 - 11:45" },
   { slot: 4, label: "11:45 - 12:45" },
   { slot: 5, label: "12:45 - 2:30" },
@@ -52,7 +52,7 @@ const TABLE_WIDTH =
   W.sno + W.machine + W.operator + W.operation + W.spi + W.needleType + W.needleSize + W.needleTime +
   W.slot * TIME_SLOTS.length + W.fault + W.cap + W.action;
 
-const norm = (value) => String(value ?? "").trim().toUpperCase();
+export const norm = (value) => String(value ?? "").trim().toUpperCase();
 
 const todayString = () => {
   const d = new Date();
@@ -101,7 +101,7 @@ const isBlankRow = (row) =>
 
 // Options for a dropdown: the items that qualify and are active, plus anything already chosen
 // (a saved report keeps showing a defect / machine that was made inactive since).
-const buildOptions = (items, { qualifies, chosen, valueOf, labelOf, activeOf }) =>
+export const buildOptions = (items, { qualifies, chosen, valueOf, labelOf, activeOf }) =>
   items
     .filter((item) => (qualifies(item) && activeOf(item)) || chosen.has(String(valueOf(item))))
     .map((item) => ({
@@ -109,20 +109,20 @@ const buildOptions = (items, { qualifies, chosen, valueOf, labelOf, activeOf }) 
       show: `${labelOf(item)}${activeOf(item) ? "" : " - Inactive"}`,
     }));
 
-const cellInput =
+export const cellInput =
   "w-full h-6 px-1 text-[11px] border border-gray-200 rounded bg-white focus:outline-none focus:border-blue-500 read-only:bg-gray-50 read-only:text-gray-600";
-const cellSelect = "!py-0.5 !text-[11px] !rounded !shadow-none !px-1.5";
-const gridLine = "border-r border-b border-sky-300";
-const headCell = `${gridLine} bg-sky-50 text-sky-900 font-semibold text-[11px] text-center px-1 py-1`;
+export const cellSelect = "!py-0.5 !text-[11px] !rounded !shadow-none !px-1.5";
+export const gridLine = "border-r border-b border-sky-300";
+export const headCell = `${gridLine} bg-sky-50 text-sky-900 font-semibold text-[11px] text-center px-1 py-1`;
 
-const HeaderCard = ({ title, children }) => (
+export const HeaderCard = ({ title, children }) => (
   <div className="bg-white border border-gray-200 rounded-md p-3">
     <h3 className="text-[12px] font-semibold text-gray-700 uppercase tracking-wide mb-2">{title}</h3>
     {children}
   </div>
 );
 
-const DateField = ({ value, setValue, readOnly }) => (
+export const DateField = ({ value, setValue, readOnly }) => (
   <div className="mb-3 w-full">
     <label className="block text-xs font-medium text-gray-600 mb-1.5">
       Date<span className="text-red-500">*</span>
