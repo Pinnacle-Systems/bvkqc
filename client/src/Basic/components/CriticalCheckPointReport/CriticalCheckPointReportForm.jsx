@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import secureLocalStorage from "react-secure-storage";
 import { toast } from "react-toastify";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import {
   useAddCriticalCheckPointReportMutation,
   useGetCriticalCheckPointReportByIdQuery,
@@ -12,7 +12,8 @@ import { useGetEmployeeQuery } from "../../../redux/services/EmployeeMasterServi
 import { useGetEmployeeCategoryQuery } from "../../../redux/services/EmployeeCategoryMasterService";
 import { useGetProcessMasterQuery } from "../../../redux/uniformService/ProcessMasterService";
 import { useGetDefectQuery } from "../../../redux/services/DefectMasterService";
-import { SearchableDropdown, TextInput } from "../../../Inputs";
+import { SearchableDropdown } from "../../../Inputs";
+import { ColourDropdown, StyleDropdown } from "../ReportMasterFields";
 import Modal from "../../../UiComponents/Modal";
 import MachineMaster from "../MachineMaster";
 import EmployeeMaster from "../EmployeeMaster";
@@ -20,17 +21,21 @@ import ProcessMaster from "../ProcessMaster";
 import DefectMaster from "../DefectMaster";
 import { confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 import Loader from "../Loader";
+import { DateField, HeaderCard, OPERATOR_CATEGORY, buildOptions, gridLine, norm } from "../InlineQualityReport/InlineQualityReportForm";
 import {
-  DateField,
-  HeaderCard,
-  OPERATOR_CATEGORY,
-  buildOptions,
-  cellInput,
-  cellSelect,
-  gridLine,
-  headCell,
-  norm,
-} from "../InlineQualityReport/InlineQualityReportForm";
+  CardField,
+  LayoutSwitch,
+  ReportToolbar,
+  RowCard,
+  cardInput,
+  cardSelect,
+  tCellInput,
+  tCellSelect,
+  tHeadCell,
+  tIconButton,
+  tSmallButton,
+  useCompactLayout,
+} from "../ReportUi";
 
 // Blank check rows the sheet starts with, like the printed form (about one per working hour); more can be added.
 const DEFAULT_ROWS = 10;
@@ -79,6 +84,23 @@ const isBlankRow = (row) =>
 // "08:30" -> "8:30" (the sheet writes the hours without a leading zero)
 const shortTime = (value) => (value ? value.replace(/^0/, "") : "");
 
+// "09:30" -> "10:30" (kept within the day)
+const addHour = (time) => {
+  const [h, m] = time.split(":").map(Number);
+  const minutes = Math.min(h * 60 + m + 60, 23 * 60 + 59);
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+};
+
+// A blank row being started (by any field but the hours) takes the next hour after the nearest filled row
+// above it: 9:30 - 10:30 is followed by 10:30 - 11:30. Saves the time pickers on the tablet.
+export const startRow = (rows, index, field) => {
+  const row = rows[index];
+  if (!isBlankRow(row) || field === "hourFrom" || field === "hourTo") return row;
+  const source = rows.slice(0, index).reverse().find((r) => !isBlankRow(r));
+  if (!source?.hourTo) return row;
+  return { ...row, hourFrom: source.hourTo, hourTo: addHour(source.hourTo) };
+};
+
 const blockNonDigitKey = (event) => {
   if (["e", "E", "+", "-", ".", ","].includes(event.key)) event.preventDefault();
 };
@@ -96,6 +118,7 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
   const [rows, setRows] = useState(() => blankRows(DEFAULT_ROWS));
   const [saving, setSaving] = useState(false);
   const formRef = useRef(null);
+  const { compact, setCompact, canSwitch } = useCompactLayout();
   // The real Machine Master "Add New Machine" form, opened in a modal on top of this report.
   const [machineDialog, setMachineDialog] = useState(false);
   // Same for "+ Add New Employee" on the Name field.
@@ -218,7 +241,13 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
   // ---------- row edits ----------
   const setHeaderField = (field) => (value) => setHeader((prev) => ({ ...prev, [field]: value }));
   const setRowField = (index, field, value) =>
-    setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
+    setRows((prev) =>
+      prev.map((row, i) => {
+        if (i !== index) return row;
+        const base = value === "" ? row : startRow(prev, index, field);
+        return { ...base, [field]: value };
+      })
+    );
   // Quantity cells take whole numbers only; anything else typed or pasted is ignored.
   const setRowNumber = (index, field, value) => {
     if (!/^\d*$/.test(value)) return;
@@ -348,43 +377,104 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
     );
   }
 
+  // ---------- row fields (the same inputs in the grid and in the cards) ----------
+  const hourInputs = (row, index, inputClass) => (
+    <div className="flex items-center gap-1">
+      <input
+        type="time"
+        aria-label={`Hour from row ${index + 1}`}
+        value={row.hourFrom}
+        readOnly={readOnly}
+        disabled={readOnly}
+        onChange={(e) => setRowField(index, "hourFrom", e.target.value)}
+        className={inputClass}
+      />
+      <span className="text-gray-500">-</span>
+      <input
+        type="time"
+        aria-label={`Hour to row ${index + 1}`}
+        value={row.hourTo}
+        readOnly={readOnly}
+        disabled={readOnly}
+        onChange={(e) => setRowField(index, "hourTo", e.target.value)}
+        className={inputClass}
+      />
+    </div>
+  );
+  const numberInput = (row, index, field, label, inputClass) => (
+    <input
+      type="number"
+      min="0"
+      step="1"
+      inputMode="numeric"
+      aria-label={`${label} row ${index + 1}`}
+      value={row[field]}
+      readOnly={readOnly}
+      onKeyDown={blockNonDigitKey}
+      onChange={(e) => setRowNumber(index, field, e.target.value)}
+      className={inputClass}
+    />
+  );
+  const textInput = (row, index, field, label, inputClass) => (
+    <input
+      aria-label={`${label} row ${index + 1}`}
+      value={row[field]}
+      readOnly={readOnly}
+      onChange={(e) => setRowField(index, field, e.target.value)}
+      className={inputClass}
+    />
+  );
+  const operationSelect = (row, index, selectClass) => (
+    <SearchableDropdown
+      width=""
+      placeholder="Select operation"
+      addNewLabel="+ Add New Process"
+      onAddNew={() => setProcessDialogRow(index)}
+      options={rowOperationOptions}
+      value={row.operationId}
+      setValue={(v) => setRowField(index, "operationId", v)}
+      readOnly={readOnly}
+      className={selectClass}
+    />
+  );
+  const defectSelect = (row, index, selectClass) => (
+    <SearchableDropdown
+      width=""
+      placeholder="Select defect"
+      addNewLabel="+ Add New Defect"
+      onAddNew={() => setDefectDialogRow(index)}
+      options={defectOptions}
+      value={row.defectId}
+      setValue={(v) => setRowField(index, "defectId", v)}
+      readOnly={readOnly}
+      className={selectClass}
+    />
+  );
+  const addRowButton = !readOnly && (
+    <button
+      type="button"
+      onClick={addRow}
+      className={`sticky left-0 m-1.5 flex items-center justify-center gap-1 h-7 px-3 text-[12px] border border-sky-400 text-sky-800 rounded bg-white hover:bg-sky-50 self-start ${tSmallButton}`}
+    >
+      <Plus size={14} />
+      Add Row
+    </button>
+  );
+
   return (
     <div onKeyDown={handleKeyDown} ref={formRef} className="px-1 h-full flex flex-col">
-      {/* Title and actions */}
-      <div className="w-full flex flex-wrap justify-between gap-2 my-1 md:my-2 py-1 bg-white px-2 items-center shrink-0">
-        <div className="flex items-baseline gap-2">
-          <h1 className="text-[17px] font-bold text-gray-800">Critical Check Point Report</h1>
-          <span className="text-[12px] text-gray-500">{title}</span>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-1 text-red-600 hover:bg-red-600 hover:text-white border border-red-600 text-xs rounded"
-          >
-            {readOnly ? "Close" : "Cancel"}
-          </button>
-          {readOnly ? (
-            <button
-              type="button"
-              onClick={onEdit}
-              className="px-3 py-1 hover:bg-green-600 hover:text-white rounded text-green-700 border border-green-600 text-xs"
-            >
-              Edit
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={saveData}
-              className="px-3 py-1 hover:bg-blue-600 hover:text-white rounded text-blue-600 border border-blue-600 flex items-center gap-1 text-xs disabled:opacity-50"
-            >
-              <Check size={14} />
-              {id ? "Update" : "Save"}
-            </button>
-          )}
-        </div>
-      </div>
+      <ReportToolbar
+        title="Critical Check Point Report"
+        subtitle={title}
+        readOnly={readOnly}
+        isEdit={Boolean(id)}
+        saving={saving}
+        onClose={onClose}
+        onEdit={onEdit}
+        onSave={saveData}
+      >
+        {canSwitch && <LayoutSwitch compact={compact} setCompact={setCompact} />}
+      </ReportToolbar>
 
       {/* Report details: all six fields in one row on desktop (lg+), 3 per row on tablet and mobile */}
       <div className="mb-2 shrink-0 [&_label]:font-semibold [&_label]:text-gray-800">
@@ -424,190 +514,105 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
                 required
                 readOnly={readOnly}
               />
-              <TextInput name="Style No" value={header.styleNo} setValue={setHeaderField("styleNo")} required readOnly={readOnly} />
+              <StyleDropdown name="Style No" value={header.styleNo} setValue={setHeaderField("styleNo")} required readOnly={readOnly} />
               <DateField value={header.reportDate} setValue={setHeaderField("reportDate")} readOnly={readOnly} />
-              <TextInput name="Color" value={header.colour} setValue={setHeaderField("colour")} required readOnly={readOnly} />
+              <ColourDropdown name="Color" value={header.colour} setValue={setHeaderField("colour")} required readOnly={readOnly} />
             </div>
           </div>
         </HeaderCard>
       </div>
 
-      {/* Check point table: scrolls both ways inside its box; the header and the S.No column stay in view. */}
-      <div className="flex flex-col bg-white border border-sky-300 rounded flex-1 min-h-[220px]">      
-        <div className="flex-1 min-h-0 overflow-auto custom-scrollbar">
-          <table
-            className="table-fixed text-[12px]"
-            style={{ borderCollapse: "separate", borderSpacing: 0, width: TABLE_WIDTH, minWidth: TABLE_WIDTH }}
-          >
-            <colgroup>
-              {Object.values(W).map((width, i) => (
-                <col key={i} style={{ width }} />
-              ))}
-            </colgroup>
-            <thead className="sticky top-0 z-10">
-              <tr>
-                <th className={headCell} style={{ position: "sticky", left: 0, zIndex: 3 }}>S.No</th>
-                <th className={headCell}>Hour</th>
-                <th className={headCell}>CHK Qty</th>
-                <th className={headCell}>Operation</th>
-                <th className={headCell}>Defects</th>
-                <th className={headCell}>OK PES</th>
-                <th className={headCell}>Total Defect</th>
-                <th className={headCell}>Rectified</th>
-                <th className={headCell}>Sup Sign</th>
-                <th className={headCell} aria-label="Delete row" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, index) => (
-                <tr key={row.key} className="group">
-                  <td
-                    className={`${gridLine} bg-white px-1 text-center text-gray-600`}
-                    style={{ position: "sticky", left: 0, zIndex: 2 }}
-                  >
-                    {index + 1}
-                  </td>
-                  <td className={`${gridLine} px-0.5`}>
-                    <div className="flex items-center gap-1">
-                      <input
-                        type="time"
-                        aria-label={`Hour from row ${index + 1}`}
-                        value={row.hourFrom}
-                        readOnly={readOnly}
-                        disabled={readOnly}
-                        onChange={(e) => setRowField(index, "hourFrom", e.target.value)}
-                        className={cellInput}
-                      />
-                      <span className="text-gray-500">-</span>
-                      <input
-                        type="time"
-                        aria-label={`Hour to row ${index + 1}`}
-                        value={row.hourTo}
-                        readOnly={readOnly}
-                        disabled={readOnly}
-                        onChange={(e) => setRowField(index, "hourTo", e.target.value)}
-                        className={cellInput}
-                      />
-                    </div>
-                  </td>
-                  <td className={`${gridLine} px-0.5`}>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      aria-label={`CHK Qty row ${index + 1}`}
-                      value={row.chkQty}
-                      readOnly={readOnly}
-                      onKeyDown={blockNonDigitKey}
-                      onChange={(e) => setRowNumber(index, "chkQty", e.target.value)}
-                      className={cellInput}
-                    />
-                  </td>
-                  <td className={`${gridLine} px-0.5 [&>div>div]:mb-0`}>
-                    <div>
-                      <SearchableDropdown
-                        width=""
-                        placeholder="Select operation"
-                        addNewLabel="+ Add New Process"
-                        onAddNew={() => setProcessDialogRow(index)}
-                        options={rowOperationOptions}
-                        value={row.operationId}
-                        setValue={(v) => setRowField(index, "operationId", v)}
-                        readOnly={readOnly}
-                        className={cellSelect}
-                      />
-                    </div>
-                  </td>
-                  <td className={`${gridLine} px-0.5 [&>div>div]:mb-0`}>
-                    <div>
-                      <SearchableDropdown
-                        width=""
-                        placeholder="Select defect"
-                        addNewLabel="+ Add New Defect"
-                        onAddNew={() => setDefectDialogRow(index)}
-                        options={defectOptions}
-                        value={row.defectId}
-                        setValue={(v) => setRowField(index, "defectId", v)}
-                        readOnly={readOnly}
-                        className={cellSelect}
-                      />
-                    </div>
-                  </td>
-                  <td className={`${gridLine} px-0.5`}>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      aria-label={`OK PES row ${index + 1}`}
-                      value={row.okPcs}
-                      readOnly={readOnly}
-                      onKeyDown={blockNonDigitKey}
-                      onChange={(e) => setRowNumber(index, "okPcs", e.target.value)}
-                      className={cellInput}
-                    />
-                  </td>
-                  <td className={`${gridLine} px-0.5`}>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      aria-label={`Total Defect row ${index + 1}`}
-                      value={row.totalDefect}
-                      readOnly={readOnly}
-                      onKeyDown={blockNonDigitKey}
-                      onChange={(e) => setRowNumber(index, "totalDefect", e.target.value)}
-                      className={cellInput}
-                    />
-                  </td>
-                  <td className={`${gridLine} px-0.5`}>
-                    <input
-                      aria-label={`Rectified row ${index + 1}`}
-                      value={row.rectified}
-                      readOnly={readOnly}
-                      onChange={(e) => setRowField(index, "rectified", e.target.value)}
-                      className={cellInput}
-                    />
-                  </td>
-                  <td className={`${gridLine} px-0.5`}>
-                    <input
-                      aria-label={`Sup Sign row ${index + 1}`}
-                      value={row.supSign}
-                      readOnly={readOnly}
-                      onChange={(e) => setRowField(index, "supSign", e.target.value)}
-                      className={cellInput}
-                    />
-                  </td>
-                  <td className={`${gridLine} text-center`}>
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        title="Delete row"
-                        aria-label={`Delete row ${index + 1}`}
-                        onClick={() => deleteRow(index)}
-                        className="text-red-700 hover:text-red-900"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={addRow}
-              className="sticky left-0 m-1.5 flex items-center gap-1 h-7 px-3 text-[12px] border border-sky-400 text-sky-800 rounded bg-white hover:bg-sky-50"
+      {/* Check points: a grid (desktop) or one card per row (iPad portrait / narrow windows). */}
+      <div className="flex flex-col bg-white border border-sky-300 rounded flex-1 min-h-[220px]">
+        {compact ? (
+          <div className="flex-1 min-h-0 overflow-auto custom-scrollbar flex flex-col gap-2 p-2 bg-sky-50/50">
+            {rows.map((row, index) => (
+              <RowCard key={row.key} number={index + 1} readOnly={readOnly} onDelete={() => deleteRow(index)}>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-2 gap-y-2.5">
+                  <CardField label="Hour" className="col-span-2">{hourInputs(row, index, cardInput)}</CardField>
+                  <CardField label="CHK Qty">{numberInput(row, index, "chkQty", "CHK Qty", cardInput)}</CardField>
+                  <CardField label="OK PES">{numberInput(row, index, "okPcs", "OK PES", cardInput)}</CardField>
+                  <CardField label="Operation" className="col-span-2 [&>div>div]:mb-0">
+                    <div>{operationSelect(row, index, cardSelect)}</div>
+                  </CardField>
+                  <CardField label="Defects" className="col-span-2 [&>div>div]:mb-0">
+                    <div>{defectSelect(row, index, cardSelect)}</div>
+                  </CardField>
+                  <CardField label="Total Defect">{numberInput(row, index, "totalDefect", "Total Defect", cardInput)}</CardField>
+                  <CardField label="Rectified">{textInput(row, index, "rectified", "Rectified", cardInput)}</CardField>
+                  <CardField label="Sup Sign" className="col-span-2">{textInput(row, index, "supSign", "Sup Sign", cardInput)}</CardField>
+                </div>
+              </RowCard>
+            ))}
+            {addRowButton}
+          </div>
+        ) : (
+          <div className="flex-1 min-h-0 overflow-auto custom-scrollbar">
+            {/* scrolls both ways inside its box; the header and the S.No column stay in view */}
+            <table
+              className="table-fixed text-[12px]"
+              style={{ borderCollapse: "separate", borderSpacing: 0, width: TABLE_WIDTH, minWidth: TABLE_WIDTH }}
             >
-              <Plus size={14} />
-              Add Row
-            </button>
-          )}
-        </div>
+              <colgroup>
+                {Object.values(W).map((width, i) => (
+                  <col key={i} style={{ width }} />
+                ))}
+              </colgroup>
+              <thead className="sticky top-0 z-10">
+                <tr>
+                  <th className={tHeadCell} style={{ position: "sticky", left: 0, zIndex: 3 }}>S.No</th>
+                  <th className={tHeadCell}>Hour</th>
+                  <th className={tHeadCell}>CHK Qty</th>
+                  <th className={tHeadCell}>Operation</th>
+                  <th className={tHeadCell}>Defects</th>
+                  <th className={tHeadCell}>OK PES</th>
+                  <th className={tHeadCell}>Total Defect</th>
+                  <th className={tHeadCell}>Rectified</th>
+                  <th className={tHeadCell}>Sup Sign</th>
+                  <th className={tHeadCell} aria-label="Delete row" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => (
+                  <tr key={row.key} className="group">
+                    <td
+                      className={`${gridLine} bg-white px-1 text-center text-gray-600`}
+                      style={{ position: "sticky", left: 0, zIndex: 2 }}
+                    >
+                      {index + 1}
+                    </td>
+                    <td className={`${gridLine} px-0.5`}>{hourInputs(row, index, tCellInput)}</td>
+                    <td className={`${gridLine} px-0.5`}>{numberInput(row, index, "chkQty", "CHK Qty", tCellInput)}</td>
+                    <td className={`${gridLine} px-0.5 [&>div>div]:mb-0`}>
+                      <div>{operationSelect(row, index, tCellSelect)}</div>
+                    </td>
+                    <td className={`${gridLine} px-0.5 [&>div>div]:mb-0`}>
+                      <div>{defectSelect(row, index, tCellSelect)}</div>
+                    </td>
+                    <td className={`${gridLine} px-0.5`}>{numberInput(row, index, "okPcs", "OK PES", tCellInput)}</td>
+                    <td className={`${gridLine} px-0.5`}>{numberInput(row, index, "totalDefect", "Total Defect", tCellInput)}</td>
+                    <td className={`${gridLine} px-0.5`}>{textInput(row, index, "rectified", "Rectified", tCellInput)}</td>
+                    <td className={`${gridLine} px-0.5`}>{textInput(row, index, "supSign", "Sup Sign", tCellInput)}</td>
+                    <td className={`${gridLine} text-center`}>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          title="Delete row"
+                          aria-label={`Delete row ${index + 1}`}
+                          onClick={() => deleteRow(index)}
+                          className={`${tIconButton} text-red-700 hover:text-red-900`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {addRowButton}
+          </div>
+        )}
       </div>
 
       {machineDialog && (

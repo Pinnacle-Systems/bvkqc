@@ -98,7 +98,7 @@ export default function CriticalCheckPointReport() {
         <h1 className="text-[17px] font-bold text-gray-800">Critical Check Point Report</h1>
         <button
           onClick={onNew}
-          className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded"
+          className="hover:bg-indigo-500 bg-white hover:text-white text-[13px] px-3 py-1 border border-indigo-600 text-indigo-600 rounded touch:h-11 touch:px-4 touch:text-[15px] touch:rounded-lg"
         >
           + Add New Report
         </button>

@@ -48,3 +48,29 @@ describe("CompactMasterTable delete icon", () => {
     expect(onDelete).toHaveBeenCalledWith(3);
   });
 });
+
+describe("CompactMasterTable swatch column", () => {
+  test("renders a colour chip from the hex and a hatched chip when it is empty", () => {
+    render(
+      <CompactMasterTable
+        columns={[
+          { key: "hex", header: "Color", width: 80, type: "swatch" },
+          { key: "name", header: "Name", width: 200, type: "text" },
+        ]}
+        data={[
+          { id: 1, name: "RED", hex: "#FF0000" },
+          { id: 2, name: "NONE", hex: null },
+        ]}
+        onDataClick={() => {}}
+        setReadOnly={() => {}}
+        deleteData={() => {}}
+      />
+    );
+    const [red, none] = screen.getAllByTestId("swatch");
+    expect(red.getAttribute("title")).toBe("#FF0000");
+    expect(red.style.background).toMatch(/rgb\(255, 0, 0\)|#FF0000/i);
+    expect(none.getAttribute("title")).toBe("No colour");
+    // jsdom drops gradient backgrounds, so only check that no solid colour was applied
+    expect(none.style.background).not.toMatch(/rgb/);
+  });
+});

@@ -6,6 +6,14 @@
   <link rel="icon" href="" />
   <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    // iPad / iPhone Safari zooms the page into any input with text under 16px. maximum-scale=1 stops that
+    // zoom on focus; iOS still lets the user pinch-zoom. Other devices keep the plain viewport.
+    (function () {
+      var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (ios) document.querySelector('meta[name="viewport"]').setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1");
+    })();
+  </script>
   <meta name="theme-color" content="#000000" />
   <meta name="description" content="Web site created using create-react-app" />
   <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />

@@ -50,22 +50,15 @@ const StyleMasterApi = createApi({
                 url: STYLE_API,
                 method: "POST",
                 body: payload,
+                headers: {
+                    "Content-type": "application/json; charset=UTF-8",
+                },
             }),
             invalidatesTags: ["StyleMaster"],
         }),
-        upload: builder.mutation({
-            query: (payload) => {
-                const { id, body } = payload;
-                return {
-                    url: `${STYLE_API}/upload/${id}`,
-                    method: "PATCH",
-                    body,
-                };
-            },
-            invalidatesTags: ["StyleMaster"],
-        }),
         updateStyleMaster: builder.mutation({
-            query: ({ id, body }) => {
+            query: (payload) => {
+                const { id, ...body } = payload;
                 return {
                     url: `${STYLE_API}/${id}`,
                     method: "PUT",
@@ -90,7 +83,6 @@ export const {
     useAddStyleMasterMutation,
     useUpdateStyleMasterMutation,
     useDeleteStyleMasterMutation,
-    useUploadMutation,
 } = StyleMasterApi;
 
 export default StyleMasterApi;

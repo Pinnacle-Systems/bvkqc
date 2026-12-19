@@ -15,6 +15,7 @@ import { useGetProcessMasterQuery } from "../../../redux/uniformService/ProcessM
 import { useGetDefectQuery } from "../../../redux/services/DefectMasterService";
 import { useGetDefectGroupQuery } from "../../../redux/services/DefectGroupMasterService";
 import { SearchableDropdown, TextInput } from "../../../Inputs";
+import { ColourDropdown, StyleDropdown } from "../ReportMasterFields";
 import { confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 import Loader from "../Loader";
 import Modal from "../../../UiComponents/Modal";
@@ -133,7 +134,7 @@ export const DateField = ({ value, setValue, readOnly }) => (
       readOnly={readOnly}
       disabled={readOnly}
       onChange={(e) => setValue(e.target.value)}
-      className={`w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 shadow-sm ${
+      className={`w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 shadow-sm touch:py-2.5 touch:text-[14px] touch:min-h-[42px] ${
         readOnly ? "bg-gray-100 text-gray-500 cursor-not-allowed" : "bg-white hover:border-gray-400"
       }`}
     />
@@ -478,9 +479,9 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
         <HeaderCard title="Order Details">
           <div className="overflow-x-auto">
           <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] md:grid-cols-[repeat(4,minmax(0,1fr))] lg:grid-cols-[repeat(7,minmax(0,1fr))] gap-x-2 sm:gap-x-3 lg:gap-x-2 min-w-[320px] [&>div]:min-w-0 [&>div]:mb-2">
-            <TextInput name="Style" value={header.style} setValue={setHeaderField("style")} required readOnly={readOnly} />
+            <StyleDropdown name="Style" value={header.style} setValue={setHeaderField("style")} required readOnly={readOnly} />
             <TextInput name="IO No" value={header.ioNo} setValue={setHeaderField("ioNo")} readOnly={readOnly} />
-            <TextInput name="Colour" value={header.colour} setValue={setHeaderField("colour")} readOnly={readOnly} />
+            <ColourDropdown name="Colour" value={header.colour} setValue={setHeaderField("colour")} readOnly={readOnly} />
             <DateField value={header.reportDate} setValue={setHeaderField("reportDate")} readOnly={readOnly} />
             <SearchableDropdown
               name="Line No"

@@ -143,7 +143,7 @@ export const TextInput = ({
         tabIndex={tabIndex ?? undefined}
         className={`w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg
           focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500
-          transition-all duration-150 shadow-sm
+          transition-all duration-150 shadow-sm touch:py-2.5 touch:text-[14px]
           ${readOnly || disabled
             ? "bg-gray-100 text-gray-500 cursor-not-allowed"
             : "bg-white hover:border-gray-400"}
@@ -396,7 +396,7 @@ export const TextArea = ({
         placeholder={name}
         className={`w-full px-3 py-1.5 text-xs border border-gray-300 rounded-lg
           focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500
-          transition-all duration-150 shadow-sm resize-none
+          transition-all duration-150 shadow-sm resize-none touch:py-2.5 touch:text-[14px]
           ${readOnly || disabled
             ? "bg-gray-100 text-gray-500 cursor-not-allowed"
             : "bg-white hover:border-gray-400"}
@@ -1109,6 +1109,12 @@ export const DropdownWithSearchNew = ({
 // Keyboard: Arrow Up/Down move, Enter picks, Escape closes, Tab closes.
 const SEARCH_LIST_MAX_HEIGHT = 192;
 const SEARCH_BOX_HEIGHT = 44;
+// On touch screens (iPad) the list is wider and taller, its rows are finger-sized, and opening it does not
+// pop up the keyboard (the search box is focused only when tapped).
+const TOUCH_LIST_MAX_HEIGHT = 320;
+const TOUCH_MIN_WIDTH = 260;
+const isTouchScreen = () =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 
 export const SearchableDropdown = ({
   name,
@@ -1124,6 +1130,10 @@ export const SearchableDropdown = ({
   width = "full",
   className = "",
   emptyMessage = "No results",
+  // optional: (option) => node, drawn in the list and on the closed button instead of option.show
+  // (e.g. a colour chip before the colour name). option.searchText, when given, is what the search
+  // box matches instead of option.show.
+  renderOption = null,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -1138,7 +1148,7 @@ export const SearchableDropdown = ({
   const hasAddNew = Boolean(addNewLabel && onAddNew);
   const selected = options.find((o) => String(o.value) === String(value));
   const needle = search.trim().toLowerCase();
-  const filtered = options.filter((o) => String(o.show ?? "").toLowerCase().includes(needle));
+  const filtered = options.filter((o) => String(o.searchText ?? o.show ?? "").toLowerCase().includes(needle));
   // keyboard order: [+ Add New] then the filtered options
   const offset = hasAddNew ? 1 : 0;
   const itemCount = filtered.length + offset;
@@ -1146,17 +1156,22 @@ export const SearchableDropdown = ({
   const updatePos = () => {
     if (!buttonRef.current) return;
     const rect = buttonRef.current.getBoundingClientRect();
+    const touch = isTouchScreen();
+    const listMaxHeight = touch ? TOUCH_LIST_MAX_HEIGHT : SEARCH_LIST_MAX_HEIGHT;
     const pad = 12;
     const below = window.innerHeight - rect.bottom - pad;
     const above = rect.top - pad;
-    const extra = SEARCH_BOX_HEIGHT + (hasAddNew ? 32 : 0);
-    const openUp = below < SEARCH_LIST_MAX_HEIGHT + extra && above > below;
+    const extra = SEARCH_BOX_HEIGHT + (hasAddNew ? (touch ? 44 : 32) : 0);
+    const openUp = below < listMaxHeight + extra && above > below;
+    // A narrow grid cell still gets a list wide enough to read and tap; it stays inside the window.
+    const width = touch ? Math.min(Math.max(rect.width, TOUCH_MIN_WIDTH), window.innerWidth - 16) : rect.width;
+    const left = touch ? Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) : rect.left;
     setPos({
       top: openUp ? undefined : rect.bottom + 2,
       bottom: openUp ? window.innerHeight - rect.top + 2 : undefined,
-      left: rect.left,
-      width: rect.width,
-      listMax: Math.max(80, Math.min(SEARCH_LIST_MAX_HEIGHT, (openUp ? above : below) - extra)),
+      left,
+      width,
+      listMax: Math.max(80, Math.min(listMaxHeight, (openUp ? above : below) - extra)),
     });
   };
 
@@ -1185,9 +1200,9 @@ export const SearchableDropdown = ({
     onAddNew(typed);
   };
 
-  // focus the search box when the list opens
+  // focus the search box when the list opens (not on touch screens: the keyboard would cover the list)
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !isTouchScreen()) {
       const t = setTimeout(() => searchRef.current?.focus(), 0);
       return () => clearTimeout(t);
     }
@@ -1263,13 +1278,13 @@ export const SearchableDropdown = ({
             open();
           }
         }}
-        className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-left border border-gray-300 rounded-lg
+        className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-left border border-gray-300 rounded-lg touch:py-2.5 touch:text-[14px]
           focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all duration-150 shadow-sm
           ${isDisabled ? "bg-gray-100 text-gray-500 cursor-not-allowed" : "bg-white hover:border-gray-400 cursor-pointer"}
           ${className}`}
       >
         <span className={`truncate ${selected ? "" : "text-gray-400"}`}>
-          {selected ? selected.show : placeholder || `Select ${name || "option"}`}
+          {selected ? (renderOption ? renderOption(selected) : selected.show) : placeholder || `Select ${name || "option"}`}
         </span>
         <svg className="h-3 w-3 shrink-0 text-gray-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
           <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
@@ -1292,7 +1307,7 @@ export const SearchableDropdown = ({
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search..."
                 autoComplete="off"
-                className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 touch:py-2.5 touch:text-[14px]"
               />
             </div>
             <ul ref={listRef} role="listbox" style={{ maxHeight: pos.listMax }} className="overflow-y-auto pb-1">
@@ -1302,7 +1317,7 @@ export const SearchableDropdown = ({
                   onMouseEnter={() => setHighlight(0)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={addNew}
-                  className={`px-3 py-1.5 text-xs font-semibold text-blue-600 cursor-pointer ${highlight === 0 ? "bg-blue-50" : ""}`}
+                  className={`px-3 py-1.5 text-xs font-semibold text-blue-600 cursor-pointer touch:py-3 touch:text-[14px] ${highlight === 0 ? "bg-blue-50" : ""}`}
                 >
                   {addNewLabel}
                 </li>
@@ -1319,10 +1334,10 @@ export const SearchableDropdown = ({
                     onMouseEnter={() => setHighlight(i + offset)}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pick(o)}
-                    className={`px-3 py-1.5 text-xs text-gray-800 cursor-pointer ${highlight === i + offset ? "bg-blue-50" : ""
+                    className={`px-3 py-1.5 text-xs text-gray-800 cursor-pointer touch:py-3 touch:text-[14px] touch:border-b touch:border-gray-100 ${highlight === i + offset ? "bg-blue-50" : ""
                       } ${String(o.value) === String(value) ? "font-semibold" : ""}`}
                   >
-                    {o.show}
+                    {renderOption ? renderOption(o) : o.show}
                   </li>
                 ))
               )}
