@@ -94,7 +94,7 @@ export default function CriticalCheckPointReport() {
 
   return (
     <div className="px-0">
-      <div className="w-full flex justify-between mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
+      <div className="w-full flex flex-wrap justify-between gap-2 mb-2 my-2 py-1 bg-white mx-1 px-1 items-center">
         <h1 className="text-[17px] font-bold text-gray-800">Critical Check Point Report</h1>
         <button
           onClick={onNew}

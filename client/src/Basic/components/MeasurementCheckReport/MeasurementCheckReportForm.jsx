@@ -11,8 +11,9 @@ import {
 import { ColourDropdown, StyleDropdown } from "../ReportMasterFields";
 import { confirmAction, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 import Loader from "../Loader";
-import { DateField, HeaderCard, gridLine } from "../InlineQualityReport/InlineQualityReportForm";
+import { DateField, gridLine } from "../InlineQualityReport/InlineQualityReportForm";
 import {
+  CollapsibleHeaderCard,
   LayoutSwitch,
   ReportToolbar,
   tCellInput,
@@ -468,8 +469,12 @@ export default function MeasurementCheckReportForm({ id = "", readOnly = false, 
       >
         {/* Order details, as at the top of the sheet */}
         <div className="shrink-0 [&_label]:font-semibold [&_label]:text-gray-800">
-          <HeaderCard title="Report Details">
-            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-x-3 gap-y-2 [&>div]:min-w-0 [&>div]:mb-0">
+          <CollapsibleHeaderCard
+            title="Report Details"
+            collapsible={compact}
+            summary={[header.styleNo, header.colour, header.orderNo].filter(Boolean).join(" · ")}
+          >
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-x-2 sm:gap-x-3 gap-y-1.5 [&>div]:min-w-0 [&>div]:mb-0">
               <DateField value={header.reportDate} setValue={setHeaderField("reportDate")} readOnly={readOnly} />
               {field("stage", "Stage", { list: STAGE_LIST_ID })}
               <StyleDropdown value={header.styleNo} setValue={setHeaderField("styleNo")} required readOnly={readOnly} />
@@ -488,7 +493,7 @@ export default function MeasurementCheckReportForm({ id = "", readOnly = false, 
                 <option key={s} value={s} />
               ))}
             </datalist>
-          </HeaderCard>
+          </CollapsibleHeaderCard>
         </div>
 
         {/* Measurement grid */}
@@ -535,7 +540,7 @@ export default function MeasurementCheckReportForm({ id = "", readOnly = false, 
                   Keypad
                 </button>
               )}
-              <span className="ml-auto text-[12px] touch:text-[14px] text-gray-600" data-testid="measurement-summary">
+              <span className="w-full sm:w-auto sm:ml-auto text-[12px] touch:text-[14px] text-gray-600" data-testid="measurement-summary">
                 Readings: <b>{summary.readings}</b>
                 <span className="mx-2 text-gray-300">|</span>
                 Out of tolerance:{" "}
@@ -576,7 +581,7 @@ export default function MeasurementCheckReportForm({ id = "", readOnly = false, 
               })}
             </div>
           )}
-          <div className="overflow-auto custom-scrollbar max-h-[60vh]">
+          <div className={compact ? "overflow-x-auto custom-scrollbar" : "overflow-auto custom-scrollbar max-h-[60vh]"}>
             <table
               className="table-fixed text-[12px]"
               style={{ borderCollapse: "separate", borderSpacing: 0, width: tableWidth, minWidth: tableWidth }}

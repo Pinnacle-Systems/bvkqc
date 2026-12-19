@@ -13,6 +13,8 @@ jest.mock("react-secure-storage", () => ({
     getItem: (key) => {
       if (String(key).endsWith("currentFinYearActive")) return true;
       if (String(key).endsWith("defaultAdmin")) return "true";
+      if (String(key).endsWith("userId")) return "7";
+      if (String(key).endsWith("username")) return "SUPERVISOR1";
       if (String(key) === "partialDefectSaves") return "[]";
       return "1";
     },
@@ -351,6 +353,8 @@ test("Save: confirmation popup, then POST of the header and every filled row; li
   await fillHeader();
   await fillRow(1, { from: "08:30", to: "09:30", chk: "31", ok: "30", total: "1" });
   await fillRow(2, { from: "09:30", to: "19:30", chk: "32", ok: "32", total: "0", rectified: "", sign: "" });
+  // Tapping Sign stamps the logged-in username and its userId
+  fireEvent.click(screen.getByLabelText("Sign row 2"));
 
   fireEvent.click(screen.getByText("Save"));
   expect(await screen.findByText("Are you sure you want to save the details?")).toBeTruthy();
@@ -369,8 +373,8 @@ test("Save: confirmation popup, then POST of the header and every filled row; li
     colour: "BLACK",
   });
   expect(bodies[0].rows).toEqual([
-    { hourFrom: "08:30", hourTo: "09:30", chkQty: 31, operationId: 5, defectId: 2, okPcs: 30, totalDefect: 1, rectified: "OK", supSign: "NK" },
-    { hourFrom: "09:30", hourTo: "19:30", chkQty: 32, operationId: 5, defectId: 2, okPcs: 32, totalDefect: 0, rectified: "", supSign: "" },
+    { hourFrom: "08:30", hourTo: "09:30", chkQty: 31, operationId: 5, defectId: 2, okPcs: 30, totalDefect: 1, rectified: "OK", supSign: "NK", supSignUserId: null },
+    { hourFrom: "09:30", hourTo: "19:30", chkQty: 32, operationId: 5, defectId: 2, okPcs: 32, totalDefect: 0, rectified: "", supSign: "SUPERVISOR1", supSignUserId: 7 },
   ]);
 
   // back on the list, which refreshed

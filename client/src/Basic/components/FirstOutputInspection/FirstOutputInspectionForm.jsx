@@ -313,7 +313,7 @@ export default function FirstOutputInspectionForm({ id = "", readOnly = false, o
             onPick={setField("inspectionType")}
             readOnly={readOnly}
           />
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 [&>*]:min-w-0">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-2 sm:gap-x-3 [&>*]:min-w-0">
             <DateField value={report.reportDate} setValue={setField("reportDate")} readOnly={readOnly} />
             <StyleDropdown name="Style" value={report.styleNo} setValue={setField("styleNo")} required readOnly={readOnly} />
             <ColourDropdown name="Colour" value={report.colour} setValue={setField("colour")} required readOnly={readOnly} />
@@ -333,7 +333,7 @@ export default function FirstOutputInspectionForm({ id = "", readOnly = false, o
             onPick={setField("productionStatus")}
             readOnly={readOnly}
           />
-          <div className="grid grid-cols-3 gap-x-3 md:max-w-[640px]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3 md:max-w-[640px]">
             <NumberField name="Pcs Checked" required value={report.pcsChecked} setValue={setField("pcsChecked")} readOnly={readOnly} />
             <NumberField name="Defective Pcs" required value={report.defectivePcs} setValue={setField("defectivePcs")} readOnly={readOnly} />
             <label className="block mb-3 w-full">
@@ -367,7 +367,7 @@ export default function FirstOutputInspectionForm({ id = "", readOnly = false, o
         </HeaderCard>
 
         <HeaderCard title="Result & Sign-off">
-          <div className="flex flex-wrap gap-x-10">
+          <div className="flex flex-wrap gap-x-10 gap-y-2">
             <Choices
               name="Result"
               required
@@ -385,7 +385,7 @@ export default function FirstOutputInspectionForm({ id = "", readOnly = false, o
               readOnly={readOnly}
             />
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 [&>*]:min-w-0">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-2 sm:gap-x-3 [&>*]:min-w-0">
             {employeeField("Head of Production", "headOfProductionId")}
             {employeeField("QC", "qcId")}
           </div>

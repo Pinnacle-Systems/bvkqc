@@ -19,9 +19,10 @@ import MachineMaster from "../MachineMaster";
 import EmployeeMaster from "../EmployeeMaster";
 import { confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 import Loader from "../Loader";
-import { DateField, HeaderCard, OPERATOR_CATEGORY, buildOptions, gridLine, norm } from "../InlineQualityReport/InlineQualityReportForm";
+import { DateField, OPERATOR_CATEGORY, buildOptions, gridLine, norm } from "../InlineQualityReport/InlineQualityReportForm";
 import {
   CardField,
+  CollapsibleHeaderCard,
   LayoutSwitch,
   ReportToolbar,
   RowCard,
@@ -499,10 +500,16 @@ export default function FusingMachineQualityCheckForm({ id = "", readOnly = fals
         {canSwitch && <LayoutSwitch compact={compact} setCompact={setCompact} />}
       </ReportToolbar>
 
-      {/* Report details */}
-      <div className="mb-2 shrink-0 [&_label]:font-semibold [&_label]:text-gray-800">
-        <HeaderCard title="Report Details">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 [&>div]:min-w-0 [&>div]:mb-0">
+      {/* Body: unified scroll in compact/portrait so virtual keyboard never crushes cards; fixed header + inner scroll on desktop */}
+      <div className={compact ? "flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-2 pb-2" : "flex-1 min-h-0 flex flex-col gap-2"}>
+        {/* Report details */}
+        <div className="shrink-0 [&_label]:font-semibold [&_label]:text-gray-800">
+          <CollapsibleHeaderCard
+            title="Report Details"
+            collapsible={compact}
+            summary={header.reportDate}
+          >
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-2 sm:gap-x-3 [&>div]:min-w-0 [&>div]:mb-0">
             <DateField value={header.reportDate} setValue={setHeaderField("reportDate")} readOnly={readOnly} />
             <SearchableDropdown
               name="Team No"
@@ -516,13 +523,13 @@ export default function FusingMachineQualityCheckForm({ id = "", readOnly = fals
               readOnly={readOnly}
             />
           </div>
-        </HeaderCard>
+        </CollapsibleHeaderCard>
       </div>
 
       {/* Machine checks: a grid (desktop) or one card per row (iPad portrait / narrow windows). */}
-      <div className="flex flex-col bg-white border border-sky-300 rounded flex-1 min-h-[220px]">
+      <div className={`flex flex-col bg-white border border-sky-300 rounded ${compact ? "shrink-0" : "flex-1 min-h-[220px]"}`}>
         {compact ? (
-          <div className="flex-1 min-h-0 overflow-auto custom-scrollbar flex flex-col gap-2 p-2 bg-sky-50/50">
+          <div className="flex flex-col gap-2 p-2 bg-sky-50/50">
             {rows.map((row, index) => {
               const notOk = row.result === "NOT_OK";
               return (
@@ -539,7 +546,7 @@ export default function FusingMachineQualityCheckForm({ id = "", readOnly = fals
                     <CardField label="Time" className="col-span-2">{timeInputs(row, index, cardInput)}</CardField>
                     <CardField label="Style No">{styleSelect(row, index, cardSelect)}</CardField>
                     <CardField label="Colour">{colourSelect(row, index, cardSelect)}</CardField>
-                    <div className="col-span-2 sm:col-span-4 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="col-span-2 sm:col-span-4 grid grid-cols-1 md:grid-cols-3 gap-2">
                       {READING_GROUPS.map(([group, fields]) => (
                         <fieldset key={group} className="border border-sky-200 rounded-md px-2 pt-1 pb-2 min-w-0">
                           <legend className="px-1 text-[11px] touch:text-[12px] font-semibold text-sky-900">{group}</legend>
@@ -611,10 +618,10 @@ export default function FusingMachineQualityCheckForm({ id = "", readOnly = fals
                   const notOk = row.result === "NOT_OK";
                   return (
                     <tr key={row.key} className="group">
-                      <td className={`${gridLine} bg-white px-1 text-center text-gray-600`} style={{ position: "sticky", left: 0, zIndex: 2 }}>
+                      <td className={`${gridLine} ${notOk ? "bg-red-50" : "bg-white"} px-1 text-center text-gray-600`} style={{ position: "sticky", left: 0, zIndex: 2 }}>
                         {index + 1}
                       </td>
-                      <td className={`${gridLine} bg-white px-0.5 [&>div>div]:mb-0`} style={{ position: "sticky", left: W.sno, zIndex: 2 }}>
+                      <td className={`${gridLine} ${notOk ? "bg-red-50" : "bg-white"} px-0.5 [&>div>div]:mb-0`} style={{ position: "sticky", left: W.sno, zIndex: 2 }}>
                         <div>{machineSelect(row, index, tCellSelect)}</div>
                       </td>
                       <td className={`${gridLine} px-0.5 [&>div>div]:mb-0`}>
@@ -671,6 +678,7 @@ export default function FusingMachineQualityCheckForm({ id = "", readOnly = fals
             <span className="ml-2 inline-block w-3 h-3 align-middle bg-amber-100 border border-amber-400 rounded-sm" /> = does not match Req.
           </p>
         )}
+      </div>
       </div>
 
       {lineDialog && (

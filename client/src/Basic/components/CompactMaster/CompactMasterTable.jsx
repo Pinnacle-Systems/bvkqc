@@ -147,8 +147,8 @@ const CompactMasterTable = ({
     <div className="flex flex-col bg-[#f1f1f0] h-[calc(100vh-150px)] min-h-[320px]">
       <div className="flex-1 overflow-auto custom-scrollbar">
         <table
-          style={{ width: tableWidth }}
-          className="max-w-full table-fixed border-collapse text-[12px]"
+          style={{ width: tableWidth, minWidth: "100%" }}
+          className="table-fixed border-collapse text-[12px]"
         >
           <colgroup>
             {columns.map((col) => (
@@ -207,7 +207,7 @@ const CompactMasterTable = ({
                   )}
                 </th>
               ))}
-              <th className={thClass}>Actions</th>
+              <th className={`${thClass} sticky right-0 z-10`}>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -246,7 +246,7 @@ const CompactMasterTable = ({
                       {renderCell(col, row, index)}
                     </td>
                   ))}
-                  <td className="px-2">
+                  <td className={`px-2 sticky right-0 z-10 ${index % 2 === 0 ? "bg-white" : "bg-gray-100"}`}>
                     <div className="flex items-center justify-center gap-2 touch:gap-1">
                       <button
                         type="button"

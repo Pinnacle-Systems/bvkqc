@@ -177,6 +177,7 @@ model User {
   user                        MailTransaction[]    @relation(name: "user")
   SAqlInspection              SAqlInspection[]
   MachineOilLeakage           MachineOilLeakage[]
+  criticalCheckPointSupSigns  CriticalCheckPointReportRow[] @relation("CriticalCheckPointSupSignUser")
 }
 
 model Employee {
@@ -1337,12 +1338,15 @@ model CriticalCheckPointReportRow {
   Defect      Defect                   @relation(fields: [defectId], references: [id])
   okPcs       Int
   totalDefect Int
-  rectified   String?
-  supSign     String?
+  rectified     String?
+  supSign       String?
+  supSignUserId Int?
+  SupSignUser   User?                    @relation("CriticalCheckPointSupSignUser", fields: [supSignUserId], references: [id])
 
   @@index([reportId])
   @@index([operationId])
   @@index([defectId])
+  @@index([supSignUserId])
 }
 
 // First Output / Mid Inspection Report: one record per paper sheet (no detail rows).

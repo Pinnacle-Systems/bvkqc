@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Check, LayoutGrid, Printer, Rows3, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, LayoutGrid, Printer, Rows3, Trash2 } from "lucide-react";
 import { cellInput, cellSelect, headCell } from "../InlineQualityReport/InlineQualityReportForm";
 
 // Shared by the QC report forms that are filled in on iPads (portrait) as well as on desktops.
@@ -101,9 +101,9 @@ export function ReportToolbar({
     <div className="w-full flex flex-wrap justify-between gap-2 my-1 md:my-2 py-1 bg-white px-2 items-center shrink-0">
       <div className="flex items-baseline gap-2 min-w-0">
         <h1 className="text-[17px] font-bold text-gray-800 touch:text-[19px]">{title}</h1>
-        <span className="text-[12px] text-gray-500 touch:text-[13px]">{subtitle}</span>
+        <span className="text-[12px] text-gray-500 touch:text-[13px] shrink-0">{subtitle}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
         {children}
         <button
           type="button"
@@ -199,6 +199,49 @@ export function RowCard({ number, onDelete, readOnly, highlight = "", children }
         )}
       </div>
       {children}
+    </div>
+  );
+}
+
+/**
+ * Header card that can be collapsed on compact/portrait screens to leave more room for row entry
+ * and the on-screen keyboard.
+ */
+export function CollapsibleHeaderCard({ title, summary = "", collapsible = false, defaultCollapsed = false, children }) {
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const isCollapsed = collapsible && collapsed;
+  return (
+    <div className="bg-white border border-gray-200 rounded-md p-2 sm:p-3">
+      <div className={`flex items-center justify-between gap-2 ${isCollapsed ? "" : "mb-1.5"}`}>
+        <div className="flex items-baseline gap-2 min-w-0">
+          <h3 className="text-[12px] font-semibold text-gray-700 uppercase tracking-wide shrink-0">{title}</h3>
+          {isCollapsed && summary && (
+            <span className="text-[12px] text-gray-500 truncate">{summary}</span>
+          )}
+        </div>
+        {collapsible && (
+          <button
+            type="button"
+            aria-expanded={!isCollapsed}
+            aria-label={isCollapsed ? `Expand ${title}` : `Collapse ${title}`}
+            onClick={() => setCollapsed((c) => !c)}
+            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-sky-800 bg-sky-50 border border-sky-200 rounded touch:min-h-[36px] touch:px-3 touch:text-[13px] shrink-0"
+          >
+            {isCollapsed ? (
+              <>
+                Show
+                <ChevronDown size={14} />
+              </>
+            ) : (
+              <>
+                Hide
+                <ChevronUp size={14} />
+              </>
+            )}
+          </button>
+        )}
+      </div>
+      {!isCollapsed && children}
     </div>
   );
 }

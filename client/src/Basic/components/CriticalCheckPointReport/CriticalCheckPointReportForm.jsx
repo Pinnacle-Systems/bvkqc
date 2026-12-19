@@ -21,9 +21,10 @@ import ProcessMaster from "../ProcessMaster";
 import DefectMaster from "../DefectMaster";
 import { confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 import Loader from "../Loader";
-import { DateField, HeaderCard, OPERATOR_CATEGORY, buildOptions, gridLine, norm } from "../InlineQualityReport/InlineQualityReportForm";
+import { DateField, OPERATOR_CATEGORY, buildOptions, gridLine, norm } from "../InlineQualityReport/InlineQualityReportForm";
 import {
   CardField,
+  CollapsibleHeaderCard,
   LayoutSwitch,
   ReportToolbar,
   RowCard,
@@ -73,6 +74,7 @@ const blankRow = () => {
     totalDefect: "",
     rectified: "",
     supSign: "",
+    supSignUserId: null,
   };
 };
 const blankRows = (count) => Array.from({ length: count }, blankRow);
@@ -113,6 +115,9 @@ const blockNonDigitKey = (event) => {
 export default function CriticalCheckPointReportForm({ id = "", readOnly = false, onClose, onSaved, onEdit }) {
   const companyId = secureLocalStorage.getItem(sessionStorage.getItem("sessionId") + "userCompanyId");
   const branchId = secureLocalStorage.getItem(sessionStorage.getItem("sessionId") + "currentBranchId");
+  const sessionId = sessionStorage.getItem("sessionId") || "";
+  const currentUserId = Number(secureLocalStorage.getItem(sessionId + "userId")) || null;
+  const currentUsername = String(secureLocalStorage.getItem(sessionId + "username") || "").trim();
 
   const [header, setHeader] = useState(emptyHeader);
   const [rows, setRows] = useState(() => blankRows(DEFAULT_ROWS));
@@ -170,6 +175,7 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
       totalDefect: String(row.totalDefect ?? ""),
       rectified: row.rectified || "",
       supSign: row.supSign || "",
+      supSignUserId: row.supSignUserId ?? null,
     }));
     setRows([...saved, ...blankRows(Math.max(0, DEFAULT_ROWS - saved.length))]);
   }, [id, singleData]);
@@ -244,10 +250,30 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
     setRows((prev) =>
       prev.map((row, i) => {
         if (i !== index) return row;
+        const wasBlank = isBlankRow(row);
         const base = value === "" ? row : startRow(prev, index, field);
-        return { ...base, [field]: value };
+        const next = { ...base, [field]: value };
+        // Auto-fill Sup Sign with the logged-in user when a blank row is started (unless editing Sup Sign directly).
+        if (wasBlank && value !== "" && field !== "supSign" && !next.supSign && currentUsername) {
+          next.supSign = currentUsername;
+          next.supSignUserId = currentUserId;
+        } else if (field === "supSign") {
+          next.supSignUserId =
+            currentUserId && currentUsername && String(value).trim() === currentUsername ? currentUserId : null;
+        }
+        return next;
       })
     );
+  const signRow = (index) => {
+    if (!currentUsername) return;
+    setRows((prev) =>
+      prev.map((row, i) => {
+        if (i !== index) return row;
+        const base = startRow(prev, index, "supSign");
+        return { ...base, supSign: currentUsername, supSignUserId: currentUserId };
+      })
+    );
+  };
   // Quantity cells take whole numbers only; anything else typed or pasted is ignored.
   const setRowNumber = (index, field, value) => {
     if (!/^\d*$/.test(value)) return;
@@ -339,6 +365,7 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
         totalDefect: Number(row.totalDefect),
         rectified: row.rectified.trim(),
         supSign: row.supSign.trim(),
+        supSignUserId: row.supSignUserId ?? null,
       })),
     };
 
@@ -424,6 +451,28 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
       className={inputClass}
     />
   );
+  const supSignInput = (row, index, inputClass) => (
+    <div className="flex items-center gap-1">
+      <input
+        aria-label={`Sup Sign row ${index + 1}`}
+        value={row.supSign}
+        readOnly={readOnly}
+        onChange={(e) => setRowField(index, "supSign", e.target.value)}
+        className={inputClass}
+      />
+      {!readOnly && currentUsername && row.supSign.trim() !== currentUsername && (
+        <button
+          type="button"
+          title={`Sign as ${currentUsername}`}
+          aria-label={`Sign row ${index + 1}`}
+          onClick={() => signRow(index)}
+          className="px-1.5 h-6 touch:h-10 text-[11px] font-semibold border border-sky-400 text-sky-800 bg-sky-50 hover:bg-sky-100 rounded shrink-0"
+        >
+          Sign
+        </button>
+      )}
+    </div>
+  );
   const operationSelect = (row, index, selectClass) => (
     <SearchableDropdown
       width=""
@@ -476,11 +525,16 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
         {canSwitch && <LayoutSwitch compact={compact} setCompact={setCompact} />}
       </ReportToolbar>
 
-      {/* Report details: all six fields in one row on desktop (lg+), 3 per row on tablet and mobile */}
-      <div className="mb-2 shrink-0 [&_label]:font-semibold [&_label]:text-gray-800">
-        <HeaderCard title="Report Details">
-          <div className="overflow-x-auto">
-            <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] lg:grid-cols-[repeat(6,minmax(0,1fr))] gap-x-2 sm:gap-x-3 min-w-[320px] [&>div]:min-w-0 [&>div]:mb-2">
+      {/* Body: unified scroll in compact/portrait so virtual keyboard never crushes rows; fixed header + inner scroll on desktop */}
+      <div className={compact ? "flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-2 pb-2" : "flex-1 min-h-0 flex flex-col gap-2"}>
+        {/* Report details: all six fields in one row on desktop (lg+), 3 on iPad portrait, 1-2 on narrow portrait */}
+        <div className="shrink-0 [&_label]:font-semibold [&_label]:text-gray-800">
+          <CollapsibleHeaderCard
+            title="Report Details"
+            collapsible={compact}
+            summary={[header.styleNo, header.colour, header.reportDate].filter(Boolean).join(" · ")}
+          >
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-2 sm:gap-x-3 [&>div]:min-w-0 [&>div]:mb-1">
               <SearchableDropdown
                 name="Team No"
                 placeholder="Select team no"
@@ -518,14 +572,13 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
               <DateField value={header.reportDate} setValue={setHeaderField("reportDate")} readOnly={readOnly} />
               <ColourDropdown name="Color" value={header.colour} setValue={setHeaderField("colour")} required readOnly={readOnly} />
             </div>
-          </div>
-        </HeaderCard>
-      </div>
+          </CollapsibleHeaderCard>
+        </div>
 
       {/* Check points: a grid (desktop) or one card per row (iPad portrait / narrow windows). */}
-      <div className="flex flex-col bg-white border border-sky-300 rounded flex-1 min-h-[220px]">
+      <div className={`flex flex-col bg-white border border-sky-300 rounded ${compact ? "shrink-0" : "flex-1 min-h-[220px]"}`}>
         {compact ? (
-          <div className="flex-1 min-h-0 overflow-auto custom-scrollbar flex flex-col gap-2 p-2 bg-sky-50/50">
+          <div className="flex flex-col gap-2 p-2 bg-sky-50/50">
             {rows.map((row, index) => (
               <RowCard key={row.key} number={index + 1} readOnly={readOnly} onDelete={() => deleteRow(index)}>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-2 gap-y-2.5">
@@ -540,7 +593,7 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
                   </CardField>
                   <CardField label="Total Defect">{numberInput(row, index, "totalDefect", "Total Defect", cardInput)}</CardField>
                   <CardField label="Rectified">{textInput(row, index, "rectified", "Rectified", cardInput)}</CardField>
-                  <CardField label="Sup Sign" className="col-span-2">{textInput(row, index, "supSign", "Sup Sign", cardInput)}</CardField>
+                  <CardField label="Sup Sign" className="col-span-2">{supSignInput(row, index, cardInput)}</CardField>
                 </div>
               </RowCard>
             ))}
@@ -592,7 +645,7 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
                     <td className={`${gridLine} px-0.5`}>{numberInput(row, index, "okPcs", "OK PES", tCellInput)}</td>
                     <td className={`${gridLine} px-0.5`}>{numberInput(row, index, "totalDefect", "Total Defect", tCellInput)}</td>
                     <td className={`${gridLine} px-0.5`}>{textInput(row, index, "rectified", "Rectified", tCellInput)}</td>
-                    <td className={`${gridLine} px-0.5`}>{textInput(row, index, "supSign", "Sup Sign", tCellInput)}</td>
+                    <td className={`${gridLine} px-0.5`}>{supSignInput(row, index, tCellInput)}</td>
                     <td className={`${gridLine} text-center`}>
                       {!readOnly && (
                         <button
@@ -613,6 +666,7 @@ export default function CriticalCheckPointReportForm({ id = "", readOnly = false
             {addRowButton}
           </div>
         )}
+      </div>
       </div>
 
       {machineDialog && (

@@ -79,6 +79,7 @@ function readRows(rows) {
             totalDefect: Number(row.totalDefect),
             rectified: text(row.rectified),
             supSign: text(row.supSign),
+            supSignUserId: toInt(row.supSignUserId) ?? null,
         });
     }
     return { rows: data };
@@ -117,7 +118,13 @@ async function get(req) {
 async function getOne(id) {
     const report = await prisma.criticalCheckPointReport.findUnique({
         where: { id: parseInt(id) },
-        include: { ...withMasters, Rows: { orderBy: { rowNo: "asc" } } },
+        include: {
+            ...withMasters,
+            Rows: {
+                orderBy: { rowNo: "asc" },
+                include: { SupSignUser: { select: { id: true, username: true } } },
+            },
+        },
     })
     if (!report) return NoRecordFound("Critical Check Point Report");
     const rows = report.Rows.map((row) => ({
@@ -130,7 +137,8 @@ async function getOne(id) {
         okPcs: row.okPcs,
         totalDefect: row.totalDefect,
         rectified: row.rectified ?? "",
-        supSign: row.supSign ?? "",
+        supSign: row.supSign || row.SupSignUser?.username || "",
+        supSignUserId: row.supSignUserId ?? null,
     }));
     return { statusCode: 0, data: { ...present(report), rows } };
 }

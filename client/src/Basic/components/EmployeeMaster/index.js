@@ -358,7 +358,10 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
   console.log(employeeCategoryList?.data,"employeeCategoryList?.data")
 
   const saveData = () => {
-  
+    if (!validateRequired()) {
+      toast.error("Please fill all mandatory fields");
+      return;
+    }
     if (!JSON.parse(active)) {
       setLeavingForm(true);
     } else {
@@ -370,7 +373,10 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
     }
   };
   const saveDataandExit = async (exitAfterSave = false) => {
-   
+      if (!validateRequired()) {
+        toast.error("Please fill all mandatory fields");
+        return;
+      }
       if (!await confirmSave(Boolean(id))) return;
   
       try {
@@ -537,28 +543,13 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
 
   const [step, setStep] = useState(1);
   const [errors, setErrors] = useState({});
-  const validateStep = () => {
-    let newErrors = {};
-    if (step === 1) {
-      if (!data.employeeCategoryId)
-        newErrors.employeeCategory = "Employee Category is required";
-      if (!data.name) newErrors.name = "Name is required";
-      if (!data.joiningDate) newErrors.joiningDate = "Joining Date is required";
-      if (!data.department) newErrors.department = "Select a department";
-    } else if (step === 2) {
-      if (!data.mobile) newErrors.mobile = "Mobile No is required";
-    } else if (step === 3) {
-      if (!data.dob) newErrors.dob = "Date of Birth is required";
-      if (!data.gender) newErrors.gender = "Gender is required";
-    } else if (step === 4) {
-      if (!data.localAddress)
-        newErrors.localAddress = "Local Address is required";
-      if (!data.localPincode)
-        newErrors.localPincode = "Local Pincode is required";
-      if (!data.localCity) newErrors.localCity = "Local City is required";
-    } else if (step === 6) {
-      if (!data.active) newErrors.active = "Set Status";
-    }
+  const validateRequired = () => {
+    const newErrors = {};
+    if (!String(name || "").trim()) newErrors.name = "Name is required";
+    if (!gender) newErrors.gender = "Gender is required";
+    if (!employeeCategory) newErrors.employeeCategory = "Employee Category is required";
+    if (!department) newErrors.department = "Department is required";
+    if (!String(mobile || "").trim()) newErrors.mobile = "Mobile No is required";
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -703,20 +694,20 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
     }}
   >
     <div className="h-full flex flex-col bg-[f1f1f0]">
-      <div className="border-b py-2 px-4 mx-3 flex justify-between items-center sticky top-0 z-10 bg-white">
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-semibold text-gray-800">
+      <div className="border-b py-2 px-3 sm:px-4 mx-1 sm:mx-3 flex flex-wrap justify-between items-center gap-2 shrink-0 bg-white">
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="text-base sm:text-lg font-semibold text-gray-800 whitespace-nowrap">
             {id ? (!readOnly?"Edit Employee": "Employee Master") : "Add New Employee"}
           </h2>
           
           {regNo && (
-            <span className={`px-2 py-0.5 text-xs text-bold rounded-full ${active ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
+            <span className={`px-2 py-0.5 text-xs font-semibold rounded-full whitespace-nowrap ${active ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
               {regNo}
             </span>
           )}
             
         </div>
-        <div className="w-60">
+        <div className="w-full sm:w-52 md:w-60 min-w-0 [&>div]:mb-0">
           <DropdownInput
                     ref={input3Ref}
                     name="Branches"
@@ -731,15 +722,13 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                     )}
                     value={branchId}
                     setValue={ setBranchId}
-                    required={true}
                     readOnly={readOnly}
                     disabled={childRecord.current > 0}
                     onKeyDown={(e) => handleKeyNext(e, null)}
                   />
         </div>
-         <div className="flex gap-2">
-        <div>
-          {!readOnly && (
+         {!readOnly && (
+          <div className="flex flex-wrap items-center justify-end gap-2 w-full lg:w-auto">
             <button
               type="button"
               onClick={() => {
@@ -747,39 +736,28 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                 setSearchValue("");
                 setId(false);
               }}
-              className="px-3 py-1 text-red-600 hover:bg-red-600 hover:text-white border border-red-600 text-xs rounded"
+              className="px-3 py-1 text-red-600 hover:bg-red-600 hover:text-white border border-red-600 text-xs rounded whitespace-nowrap touch:h-10 touch:px-3 touch:text-[13px]"
             >
               Cancel
             </button>
-          )}
-        </div>
-        <div className="flex gap-2">
-      {!readOnly && (
-  <div className="flex gap-2">
-    <button
-      type="button"
-      onClick={saveData}
-      className="px-3 py-1 hover:bg-green-600 hover:text-white rounded text-green-600 
-      border border-green-600 flex items-center gap-1 text-xs"
-    >
-      <Check size={14} />
-      {id ? "Update And Add" : "Save And Add"}
-    </button>
-
-    <button
-      type="button"
-      onClick={saveDataandExit}
-      className="px-3 py-1 hover:bg-green-600 hover:text-white rounded text-green-600 
-      border border-green-600 flex items-center gap-1 text-xs"
-    >
-      <Check size={14} />
-      {id ? "Update & Exit" : "Save & Exit"}
-    </button>
-  </div>
-)}
-
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={saveData}
+              className="px-3 py-1 hover:bg-green-600 hover:text-white rounded text-green-600 border border-green-600 flex items-center gap-1 text-xs whitespace-nowrap touch:h-10 touch:px-3 touch:text-[13px]"
+            >
+              <Check size={14} />
+              {id ? "Update And Add" : "Save And Add"}
+            </button>
+            <button
+              type="button"
+              onClick={saveDataandExit}
+              className="px-3 py-1 hover:bg-green-600 hover:text-white rounded text-green-600 border border-green-600 flex items-center gap-1 text-xs whitespace-nowrap touch:h-10 touch:px-3 touch:text-[13px]"
+            >
+              <Check size={14} />
+              {id ? "Update & Exit" : "Save & Exit"}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="flex-1 overflow-auto p-3">
@@ -828,7 +806,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                       options={bloodList}
                       value={bloodGroup}
                       setValue={setBloodGroup}
-                      required
                       readOnly={readOnly}
                       disabled={childRecord.current > 0}
                     />
@@ -840,7 +817,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                   name="Date of Birth"
                   value={dob}
                   setValue={setDob}
-                  required
                   readOnly={readOnly}
                   disabled={childRecord.current > 0}
                 />
@@ -856,7 +832,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                   options={statusDropdown}
                   value={active}
                   setActive={setActive}
-                  required={true}
                   readOnly={readOnly}
                 />
                 {errors.active && <span className="text-red-500 text-xs ml-1">{errors.active}</span>}
@@ -930,7 +905,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                     name="Joining Date"
                     value={joiningDate}
                     setValue={setJoiningDate}
-                    required={true}
                     readOnly={readOnly}
                     disabled={childRecord.current > 0}
                   />
@@ -947,7 +921,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                     name="Father Name"
                     value={fatherName}
                     setValue={setFatherName}
-                    required
                     readOnly={readOnly}
                     disabled={childRecord.current > 0}
                   />
@@ -960,7 +933,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                     options={maritalStatusList}
                     value={maritalStatus}
                     setValue={setMaritalStatus}
-                    required
                     readOnly={readOnly}
                     disabled={childRecord.current > 0}
                   />
@@ -972,7 +944,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                     name="Pan No"
                     value={panNo}
                     setValue={setPanNo}
-                    required
                     readOnly={readOnly}
                     disabled={childRecord.current > 0}
                   />
@@ -984,7 +955,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                     name="Degree"
                     value={degree}
                     setValue={setDegree}
-                    required
                     readOnly={readOnly}
                   />
                   {errors.degree && <span className="text-red-500 text-xs ml-1">{errors.degree}</span>}
@@ -995,7 +965,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                     name="Specialization"
                     value={specialization}
                     setValue={setSpecialization}
-                    required
                     readOnly={readOnly}
                   />
                   {errors.specialization && <span className="text-red-500 text-xs ml-1">{errors.specialization}</span>}
@@ -1079,7 +1048,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                   rows="2"
                   value={localAddress}
                   setValue={setlocalAddress}
-                  required
                   readOnly={readOnly}
                   disabled={childRecord.current > 0}
                 />

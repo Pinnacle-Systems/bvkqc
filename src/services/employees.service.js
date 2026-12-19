@@ -241,7 +241,7 @@ async function create(req) {
             data: {
                 name, email : email ? email : null, regNo:regNo ? regNo : null,
                 chamberNo : chamberNo ? chamberNo : null , 
-                fatherName : fatherName ? fatherName : null, dob: dob ? new Date(dob) : undefined, joiningDate: dob ? new Date(joiningDate) : undefined, 
+                fatherName : fatherName ? fatherName : null, dob: dob ? new Date(dob) : undefined, joiningDate: joiningDate ? new Date(joiningDate) : undefined, 
                 gender : gender ? gender : null, maritalStatus  :maritalStatus ? maritalStatus : null,
                bloodGroup : bloodGroup ?  bloodGroup : null ,
                 panNo : panNo ? panNo : null, consultFee, salaryPerMonth, commissionCharges, mobile: mobile ? parseInt(mobile) : undefined, accountNo: accountNo ? accountNo : null,
@@ -282,7 +282,7 @@ async function update(id, req) {
         {
             name, email : email ? email : null, regNo:regNo ? regNo : null,
              chamberNo : chamberNo ? chamberNo : null , 
-             fatherName : fatherName ? fatherName : null, dob: dob ? new Date(dob) : undefined, joiningDate: dob ? new Date(joiningDate) : undefined, 
+             fatherName : fatherName ? fatherName : null, dob: dob ? new Date(dob) : undefined, joiningDate: joiningDate ? new Date(joiningDate) : undefined, 
              gender : gender ? gender : null, maritalStatus  :maritalStatus ? maritalStatus : null,
             bloodGroup : bloodGroup ?  bloodGroup : null ,
              panNo : panNo ? panNo : null, consultFee, salaryPerMonth, commissionCharges, mobile: mobile ? parseInt(mobile) : undefined, accountNo: accountNo ? accountNo : null,
