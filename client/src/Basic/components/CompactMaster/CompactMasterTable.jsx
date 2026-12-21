@@ -55,6 +55,7 @@ const actionBtn = "touch:p-2.5 touch:-m-1 touch:[&>svg]:h-[18px] touch:[&>svg]:w
  *              that keeps rows whose row[key] equals the chosen value
  *   - "status" green/red badge from row[key]; adds an All/Active/Inactive filter
  *   - "swatch" colour chip from row[key] (#RRGGBB), hatched when empty (Color Master)
+ *   - `render(row)` (any type) draws the cell instead; filters still use row[key]
  *
  * Column filters, status filter and pagination run in the browser.
  * Optionally one text column can be bound to the parent's (API) search via
@@ -140,6 +141,7 @@ const CompactMasterTable = ({
     if (col.type === "sno") return startIndex + index + 1;
     if (col.type === "status") return <ActiveBadge active={Boolean(row[col.key])} />;
     if (col.type === "swatch") return <Swatch hex={row[col.key]} />;
+    if (col.render) return col.render(row);
     return row[col.key];
   };
 

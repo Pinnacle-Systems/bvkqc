@@ -16,6 +16,7 @@ export { default as StyleMaster } from "./StyleMaster";
 export { default as FusingMachineQualityCheck } from "./FusingMachineQualityCheck";
 export { default as EndLineCheckingReport } from "./EndLineCheckingReport";
 export { default as MeasurementCheckReport } from "./MeasurementCheckReport";
+export { default as FinalInspectionReport } from "./FinalInspectionReport";
 export { default as Dashboard } from "./Dashboard"
 export { default as PageMaster } from "./PageMaster";
 export { default as CityMaster } from "./CityMaster";

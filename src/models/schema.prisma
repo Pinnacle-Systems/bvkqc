@@ -100,6 +100,7 @@ model Branch {
   FusingMachineQualityCheck    FusingMachineQualityCheck[]
   EndLineCheckingReport        EndLineCheckingReport[]
   MeasurementCheckReport       MeasurementCheckReport[]
+  FinalInspectionReport        FinalInspectionReport[]
 }
 
 model UserOnBranch {
@@ -178,6 +179,7 @@ model User {
   SAqlInspection              SAqlInspection[]
   MachineOilLeakage           MachineOilLeakage[]
   criticalCheckPointSupSigns  CriticalCheckPointReportRow[] @relation("CriticalCheckPointSupSignUser")
+  finalInspectionsInspected   FinalInspectionReport[]       @relation("FinalInspectionInspector")
 }
 
 model Employee {
@@ -1576,4 +1578,67 @@ model MeasurementCheckValue {
   dev5    Decimal?              @db.Decimal(7, 4)
 
   @@unique([pointId, sizeNo])
+}
+
+// Final Inspection Report (BVK Exports): one record per paper sheet of a shipment lot's final AQL audit.
+// Header (supplier, buyer, style, PO, audit round, quantities, colours), the packing particulars checked,
+// the defects found (critical / major / minor counts), the AQL sampling (pieces checked and defects
+// allowed, taken from the ISO 2859-1 table and editable), the cartons drawn per shipment mode and the result.
+// particulars: comma-separated keys of the ticked boxes (see PARTICULARS in the client's options.js).
+// aqlMajor / aqlMinor: the AQL levels as text ("1.5", "4.0"). result: "PASS" | "FAIL" | "HOLD".
+// seaCartonNumbers / airCartonNumbers: the carton numbers drawn, as written ("1,4,6,10,11 / 1,4,11,14,15").
+model FinalInspectionReport {
+  id               Int                     @id @default(autoincrement())
+  companyId        Int
+  branchId         Int?
+  Branch           Branch?                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  auditDate        DateTime                @db.Date
+  bySea            Boolean                 @default(false)
+  byAir            Boolean                 @default(false)
+  supplierName     String
+  buyerName        String
+  styleNo          String
+  styleName        String?
+  poNumber         String
+  category         String?
+  auditRound       Int
+  orderQty         Int
+  packedQty        Int
+  colours          String                  @db.VarChar(500)
+  particulars      String?                 @db.VarChar(500)
+  aqlMajor         String                  @db.VarChar(10)
+  aqlMinor         String                  @db.VarChar(10)
+  sampleSize       Int
+  allowedCritical  Int
+  allowedMajor     Int
+  allowedMinor     Int
+  seaCartonCount   Int?
+  seaCartonNumbers String?                 @db.VarChar(1000)
+  airCartonCount   Int?
+  airCartonNumbers String?                 @db.VarChar(1000)
+  generalComments  String?                 @db.Text
+  result           String                  @db.VarChar(10)
+  inspectorName    String
+  inspectorUserId  Int?
+  InspectorUser    User?                   @relation("FinalInspectionInspector", fields: [inspectorUserId], references: [id])
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+  Defects          FinalInspectionDefect[]
+
+  @@index([companyId, auditDate])
+  @@index([branchId])
+  @@index([inspectorUserId])
+}
+
+model FinalInspectionDefect {
+  id         Int                   @id @default(autoincrement())
+  reportId   Int
+  Report     FinalInspectionReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  sno        Int
+  defectName String
+  critical   Int                   @default(0)
+  major      Int                   @default(0)
+  minor      Int                   @default(0)
+
+  @@index([reportId])
 }

@@ -27,7 +27,7 @@ import {
   controlPanel,
   TagType, LineMaster, sizeTable, allocation, aql,
   InchargeLineListMaster,
-  defect, operationMaster, saql, machine, menu, defectGroup, machineOilLeakage, inlineQualityReport, criticalCheckPointReport, firstOutputInspection, branchType, currency, color, styleMaster, fusingMachineQualityCheck, endLineCheckingReport, measurementCheckReport
+  defect, operationMaster, saql, machine, menu, defectGroup, machineOilLeakage, inlineQualityReport, criticalCheckPointReport, firstOutputInspection, branchType, currency, color, styleMaster, fusingMachineQualityCheck, endLineCheckingReport, measurementCheckReport, finalInspectionReport
 
 } from './src/routes/index.js';
 
@@ -123,6 +123,7 @@ app.use("/firstOutputInspection", firstOutputInspection)
 app.use("/fusingMachineQualityCheck", fusingMachineQualityCheck)
 app.use("/endLineCheckingReport", endLineCheckingReport)
 app.use("/measurementCheckReport", measurementCheckReport)
+app.use("/finalInspectionReport", finalInspectionReport)
 app.use('/operation', operationMaster)
 app.get("/retreiveFile/:fileName", (req, res) => {
   const { fileName } = req.params
