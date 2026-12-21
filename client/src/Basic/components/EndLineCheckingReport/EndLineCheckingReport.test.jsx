@@ -4,10 +4,11 @@ import { ToastContainer } from "react-toastify";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import store from "../../../redux/store";
 import endLineApi from "../../../redux/services/EndLineCheckingReportService";
+import defectMasterApi from "../../../redux/services/DefectMasterService";
 import { ConfirmDialogHost } from "../../../ReusableComponents/ConfirmDialog";
 import EndLineCheckingReport from "./index";
 import printReport from "./printReport";
-import { DEFECTS, defectName, hourLabel, topDefectsOf, totalsOf } from "./options";
+import { DEFECTS, defectCodesOf, defectName, hourLabel, topDefectsOf, totalsOf } from "./options";
 import { isBlankHour } from "./EndLineCheckingReportForm";
 
 jest.mock("./printReport", () => ({ __esModule: true, default: jest.fn(() => Promise.resolve()) }));
@@ -44,6 +45,15 @@ const today = () => {
 const LINES = [{ id: 12, lineNo: "12", lineName: "LINE 12", active: true }];
 const STYLES = [{ id: 1, styleNo: "TM-110", active: true }];
 const COLORS = [{ id: 1, name: "WHITE", hex: "#ffffff", active: true }];
+// Defect Master: codes come from here. Inactive, code-less and repeated codes are left out.
+const DEFECT_ROWS = [
+  { id: 1, name: "Skip Stitch", code: "ST", active: true },
+  { id: 2, name: "Broken Stitch", code: " bs ", active: true },
+  { id: 3, name: "Open Seam", code: "OS", active: false },
+  { id: 4, name: "Puckering", code: "", active: true },
+  { id: 5, name: "Skipped Stitch", code: "ST", active: true },
+];
+const MASTER_CODES = [["BS", "Broken Stitch"], ["ST", "Skip Stitch"]];
 
 const HANDLING = "LABEL - HANDLING STAIN";
 const TRIMMER = "CHECKING - TRIMMER CUT";
@@ -75,6 +85,7 @@ let bodies;
 beforeEach(() => {
   process.env.REACT_APP_SERVER_URL = "http://test.local/";
   store.dispatch(endLineApi.util.resetApiState());
+  store.dispatch(defectMasterApi.util.resetApiState());
   printReport.mockClear();
   reports = [
     { id: 1, reportDate: "2026-12-01", lineNo: "12", styleNo: "TM-110", colour: "WHITE", prodOutput: 910, goodPcs: 880, defectPcs: 30, defectPercent: 3.3 },
@@ -90,6 +101,7 @@ beforeEach(() => {
     if (method === "GET" && path === "/lineMaster") return json({ statusCode: 0, data: LINES });
     if (method === "GET" && path === "/style") return json({ statusCode: 0, data: STYLES });
     if (method === "GET" && path === "/color") return json({ statusCode: 0, data: COLORS });
+    if (method === "GET" && path === "/defects") return json({ statusCode: 0, data: DEFECT_ROWS });
 
     if (method === "GET" && path === "/endLineCheckingReport") return json({ statusCode: 0, data: reports });
     if (method === "GET" && path === "/endLineCheckingReport/1") return json({ statusCode: 0, data: SAVED });
@@ -164,6 +176,11 @@ describe("helpers", () => {
     expect(isBlankHour({ hourNo: 3, prodOutput: "", goodPcs: "", defects: { X: { qty: "", code: "" } } })).toBe(true);
     expect(isBlankHour({ hourNo: 3, prodOutput: "", goodPcs: "", defects: { X: { qty: "", code: "ST" } } })).toBe(false);
   });
+
+  test("defectCodesOf: active Defect Master rows with a code, trimmed, upper-cased, once each, by code", () => {
+    expect(defectCodesOf(DEFECT_ROWS)).toEqual(MASTER_CODES);
+    expect(defectCodesOf(undefined)).toEqual([]);
+  });
 });
 
 test("List shows Date, Line, Style, Colour, output and Defect %", async () => {
@@ -208,6 +225,14 @@ test("Add screen: today's date, 8 hours, the sheet's headings; Defect Pcs, % and
   expect(screen.getByLabelText(`${TRIMMER} count 1st Hr`).value).toBe("3");
   type(`${BOTTOM_HEM} code 1st Hr`, "st");
   expect(screen.getByLabelText(`${BOTTOM_HEM} code 1st Hr`).value).toBe("ST");
+
+  // The code list and the legend come from Defect Master
+  fireEvent.blur(screen.getByLabelText(`${BOTTOM_HEM} code 1st Hr`)); // typing there opened its list
+  expect(screen.getByTestId("code-legend").textContent).toBe("BS-Broken StitchST-Skip Stitch");
+  fireEvent.click(screen.getByLabelText(`${TRIMMER} code 1st Hr`));
+  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["BSBroken Stitch", "STSkip Stitch"]);
+  fireEvent.mouseDown(screen.getByRole("option", { name: /Broken Stitch/ }));
+  expect(screen.getByLabelText(`${TRIMMER} code 1st Hr`).value).toBe("BS");
 
   // Add / remove hours
   fireEvent.click(screen.getByText("Add Hour"));
@@ -286,7 +311,9 @@ test("View is read-only with Print; Edit loads the saved hours in their slots an
   expect(screen.queryByText("Add Hour")).toBeNull();
 
   fireEvent.click(screen.getByText("Print"));
-  await waitFor(() => expect(printReport).toHaveBeenCalledWith(expect.objectContaining({ id: 1, lineNo: "12" })));
+  await waitFor(() =>
+    expect(printReport).toHaveBeenCalledWith(expect.objectContaining({ id: 1, lineNo: "12" }), MASTER_CODES)
+  );
 
   fireEvent.click(screen.getByText("Edit"));
   type("Good Pcs 3rd Hr", "111");

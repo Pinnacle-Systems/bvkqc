@@ -58,16 +58,19 @@ export const defectName = (key) => DEFECTS.find((d) => d.key === key)?.name ?? k
 // Groups with sub headings take three heading rows; the others span the sub heading row.
 export const hasSubs = (group) => group.subs.some((s) => s.name);
 
-// The defect codes printed down the side of the sheet (written next to a count, e.g. "3 ST").
-export const DEFECT_CODES = [
-  ["ST", "Skip Stitch"], ["BS", "Broken Stitch"], ["OS", "Open Seam"], ["PK", "Puckering"],
-  ["JS", "Joint Stitch"], ["JU", "Joint Uneven"], ["RE", "Raw Edge"], ["SV", "Shade Variation"],
-  ["NH", "Needle Hole"], ["OL", "Oil Stain"], ["SN", "Stain"], ["HO", "Hole"], ["PT", "Pleat"],
-  ["TM", "Tacking Mistake"], ["TT", "Thick/Thin Yarn"], ["YC", "Yarn Contamination"], ["HC", "Half Coverage"],
-  ["NSO", "Neck Shapeout"], ["SB", "Stitch Bent"], ["US", "Uneven Stitch"], ["TC", "Trimmer Cut"],
-  ["HT", "Hem Twist"], ["BU", "Bottom Uneven"], ["LS", "Loose Stitch"], ["LBC", "Label Change"],
-];
 export const CODE_MAX = 20;
+
+// The defect codes (written next to a count, e.g. "3 ST"), from Defect Master: every active defect
+// that has a code, as [code, name] sorted by code. A code used by more than one defect is listed once.
+export const defectCodesOf = (defects = []) => {
+  const byCode = new Map();
+  defects.forEach((d) => {
+    const code = String(d?.code ?? "").trim().toUpperCase().slice(0, CODE_MAX);
+    if (!code || d.active === false || byCode.has(code)) return;
+    byCode.set(code, String(d.name ?? "").trim());
+  });
+  return [...byCode.entries()].sort(([a], [b]) => a.localeCompare(b));
+};
 
 // 1 -> "1st Hr", 2 -> "2nd Hr", 3 -> "3rd Hr", 11 -> "11th Hr"
 export const hourLabel = (n) => {

@@ -8,6 +8,7 @@ import {
   useUpdateEndLineCheckingReportMutation,
 } from "../../../redux/services/EndLineCheckingReportService";
 import { useGetLineMasterQuery } from "../../../redux/services/LineMasterService";
+import { useGetDefectQuery } from "../../../redux/services/DefectMasterService";
 import { SearchableDropdown } from "../../../Inputs";
 import { ColourDropdown, StyleDropdown } from "../ReportMasterFields";
 import Modal from "../../../UiComponents/Modal";
@@ -19,10 +20,10 @@ import {
   CODE_MAX,
   DEFAULT_HOURS,
   DEFECTS,
-  DEFECT_CODES,
   DEFECT_GROUPS,
   MAX_HOURS,
   REPORT_TITLE,
+  defectCodesOf,
   defectMapOf,
   defectPcsOf,
   defectPercentOf,
@@ -33,9 +34,9 @@ import {
   totalsOf,
 } from "./options";
 import printReport from "./printReport";
+import DefectCodeInput from "./DefectCodeInput";
 
 const TEXT_MAX = 191;
-const CODE_LIST_ID = "end-line-defect-codes";
 const W = { hour: 64, defect: 52, prodOutput: 78, goodPcs: 72, defectPcs: 72, defectPercent: 76 };
 const TABLE_WIDTH = W.hour + DEFECTS.length * W.defect + W.prodOutput + W.goodPcs + W.defectPcs + W.defectPercent;
 const TOP_ROWS = [1, 2, 3];
@@ -119,6 +120,11 @@ export default function EndLineCheckingReportForm({ id = "", readOnly = false, o
       }),
     [lineData, header.lineId]
   );
+
+  // Defect codes for the code boxes, the legend and the PDF. Same call as the other reports, so the
+  // cached Defect Master list is shared.
+  const { data: defectData } = useGetDefectQuery({ params: { companyId }, searchParams: "" });
+  const defectCodes = useMemo(() => defectCodesOf(defectData?.data), [defectData]);
 
   const totals = useMemo(() => totalsOf(hours), [hours]);
 
@@ -240,7 +246,7 @@ export default function EndLineCheckingReportForm({ id = "", readOnly = false, o
     if (!saved || printing) return;
     setPrinting(true);
     try {
-      await printReport(saved);
+      await printReport(saved, defectCodes);
     } catch (err) {
       toast.error("Could not prepare the PDF");
     } finally {
@@ -428,15 +434,14 @@ export default function EndLineCheckingReportForm({ id = "", readOnly = false, o
                               className={`${numberInput} ${counted ? "!text-rose-700 font-semibold" : ""} ${codeMissingQty ? "!border-red-400" : ""}`}
                             />
                             {(!readOnly || has(cell.code)) && (
-                              <input
-                                type="text"
-                                list={CODE_LIST_ID}
+                              <DefectCodeInput
+                                codes={defectCodes}
                                 aria-label={`${d.name} code ${label}`}
                                 placeholder={readOnly ? "" : "code"}
                                 maxLength={CODE_MAX}
                                 value={cell.code}
                                 readOnly={readOnly}
-                                onChange={(e) => setDefect(index, d.key, "code", e.target.value)}
+                                onChange={(code) => setDefect(index, d.key, "code", code)}
                                 className={`${cellInput} mt-0.5 !h-5 !text-[10px] text-center uppercase placeholder:normal-case placeholder:text-gray-300`}
                               />
                             )}
@@ -489,11 +494,6 @@ export default function EndLineCheckingReportForm({ id = "", readOnly = false, o
                 </tr>
               </tbody>
             </table>
-            <datalist id={CODE_LIST_ID}>
-              {DEFECT_CODES.map(([code, name]) => (
-                <option key={code} value={code}>{name}</option>
-              ))}
-            </datalist>
           </div>
           {!readOnly && (
             <div className="flex flex-wrap items-center gap-2 px-2 py-1 border-t border-sky-200 shrink-0">
@@ -578,13 +578,16 @@ export default function EndLineCheckingReportForm({ id = "", readOnly = false, o
             </tbody>
           </table>
 
-          {/* The defect code legend printed down the side of the sheet */}
-          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] text-gray-500">
-            {DEFECT_CODES.map(([code, name]) => (
+          {/* The defect code legend printed down the side of the sheet (codes from Defect Master) */}
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] text-gray-500" data-testid="code-legend">
+            {defectCodes.map(([code, name]) => (
               <span key={code}>
                 <span className="font-semibold text-gray-700">{code}</span>-{name}
               </span>
             ))}
+            {defectData && !defectCodes.length && (
+              <span>No defect codes yet: add a Code to the defects in Defect Master.</span>
+            )}
           </div>
         </div>
       </div>
