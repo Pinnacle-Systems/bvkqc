@@ -88,6 +88,14 @@ const SAVED = {
   ],
 };
 
+// Style Master / Color Master rows for the Style and Colour dropdowns.
+const STYLES = ["CRC-123", "66655", "70000", "66622", "PL-1"].map((styleNo, i) => ({ id: i + 1, styleNo, active: true }));
+const COLORS = [
+  { id: 1, name: "WHITE", hex: "#FFFFFF", active: true },
+  { id: 2, name: "BLACK", hex: "#000000", active: true },
+  { id: 3, name: "DARK PURPLE", hex: "#4B2D73", active: true },
+];
+
 beforeEach(() => {
   process.env.REACT_APP_SERVER_URL = "http://test.local/";
   store.dispatch(inlineQualityReportApi.util.resetApiState());
@@ -103,6 +111,8 @@ beforeEach(() => {
     const path = new URL(req.url).pathname;
     calls.push(`${method} ${path}`);
 
+    if (method === "GET" && path === "/style") return json({ statusCode: 0, data: STYLES });
+    if (method === "GET" && path === "/color") return json({ statusCode: 0, data: COLORS });
     if (method === "GET" && path === "/lineMaster") return json({ statusCode: 0, data: LINES });
     if (method === "GET" && path === "/machine") return json({ statusCode: 0, data: MACHINES });
     if (method === "GET" && path === "/employees") return json({ statusCode: 0, data: EMPLOYEES });
@@ -147,6 +157,15 @@ const renderScreen = () =>
   );
 
 // Open a dropdown (by its placeholder) and pick an option from its list.
+// Style / Colour are master dropdowns: find the dropdown button by its label, and pick an option.
+const fieldButton = (label) => {
+  const el = Array.from(document.querySelectorAll("label")).find((l) => l.textContent.replace(/\*/g, "").trim() === label);
+  return el ? el.parentElement.querySelector("button") : null;
+};
+const pickFrom = async (label, option) => {
+  fireEvent.click(fieldButton(label));
+  fireEvent.click(await screen.findByText(option, { selector: "li span" }));
+};
 const choose = async (placeholder, option, index = 0) => {
   fireEvent.click(screen.getAllByText(placeholder)[index]);
   fireEvent.click(await screen.findByText(option, { selector: "li" }));
@@ -183,7 +202,10 @@ test("Add screen: header sections, 18 grid columns, today's date, dynamic filter
   fireEvent.click(await screen.findByText("+ Add New Report"));
   expect(await screen.findByText("Add New Report", { selector: "span" })).toBeTruthy();
 
-  ["Style", "IO No", "Colour", "Product", "Buyer Name"].forEach((p) => expect(screen.getByPlaceholderText(p)).toBeTruthy());
+  ["IO No", "Product", "Buyer Name"].forEach((p) => expect(screen.getByPlaceholderText(p)).toBeTruthy());
+  // Style and Colour are dropdowns fed by Style Master / Color Master
+  expect(screen.getByText("Select style")).toBeTruthy();
+  expect(screen.getByText("Select colour")).toBeTruthy();
   // single header panel only (Report Details card removed): no Corrective Action section
   expect(screen.getByText("Order Details")).toBeTruthy();
   expect(screen.queryByText("Report Details")).toBeNull();
@@ -274,7 +296,7 @@ test("Validation: required header fields, at least one row, complete rows; nothi
   fireEvent.click(await screen.findByText("Save"));
   expect(await screen.findByText("Please fill all required fields...!")).toBeTruthy();
 
-  fireEvent.change(screen.getByPlaceholderText("Style"), { target: { value: "crc-1" } });
+  await pickFrom("Style", "CRC-123");
   fireEvent.change(screen.getByPlaceholderText("Product"), { target: { value: "shirt" } });
   fireEvent.change(screen.getByPlaceholderText("Buyer Name"), { target: { value: "acme" } });
   await choose("Select line", "AGF-001");
@@ -293,9 +315,9 @@ test("Validation: required header fields, at least one row, complete rows; nothi
 test("Save: confirmation popup, then POST of the header and only the filled rows", async () => {
   renderScreen();
   fireEvent.click(await screen.findByText("+ Add New Report"));
-  fireEvent.change(await screen.findByPlaceholderText("Style"), { target: { value: "crc-123" } });
+  await pickFrom("Style", "CRC-123");
   fireEvent.change(screen.getByPlaceholderText("IO No"), { target: { value: "io-9" } });
-  fireEvent.change(screen.getByPlaceholderText("Colour"), { target: { value: "white" } });
+  await pickFrom("Colour", "WHITE");
   fireEvent.change(screen.getByPlaceholderText("Product"), { target: { value: "t-shirt" } });
   fireEvent.change(screen.getByPlaceholderText("Buyer Name"), { target: { value: "skechers" } });
   await choose("Select line", "AGF-001");
@@ -360,9 +382,9 @@ test("Edit loads the saved report and rows, then PUTs the change", async () => {
   await screen.findByText("T-SHIRT");
   fireEvent.click(screen.getAllByTitle("Edit")[0]);
 
-  expect(await screen.findByDisplayValue("CRC-123")).toBeTruthy();
+  await waitFor(() => expect(fieldButton("Style")?.textContent).toContain("CRC-123"));
   expect(screen.getByDisplayValue("IO-9")).toBeTruthy();
-  expect(screen.getByDisplayValue("WHITE")).toBeTruthy();
+  expect(fieldButton("Colour").textContent).toContain("WHITE");
   expect(screen.getByDisplayValue("T-SHIRT")).toBeTruthy();
   expect(screen.getByDisplayValue("SKECHERS")).toBeTruthy();
   expect(document.querySelector('input[type="date"]').value).toBe("2026-12-10");
@@ -395,18 +417,18 @@ test("View is read-only: no Save, no Add Row, inputs locked; Edit makes it edita
   renderScreen();
   await screen.findByText("T-SHIRT");
   fireEvent.click(screen.getAllByTitle("View")[0]);
-  expect(await screen.findByDisplayValue("CRC-123")).toBeTruthy();
+  await waitFor(() => expect(fieldButton("Style")?.textContent).toContain("CRC-123"));
   expect(screen.getByText("View Report")).toBeTruthy();
   expect(screen.queryByText("Update")).toBeNull();
   expect(screen.queryByText("Add Row")).toBeNull();
   expect(screen.queryByLabelText("Delete row 1")).toBeNull();
-  expect(screen.getByPlaceholderText("Style").readOnly).toBe(true);
+  expect(fieldButton("Style").disabled).toBe(true);
   expect(screen.getByLabelText("SPI row 1").readOnly).toBe(true);
   expect(screen.getByLabelText("8:30 - 9:30 row 1").readOnly).toBe(true);
 
   fireEvent.click(screen.getByText("Edit"));
   expect(screen.getByText("Update")).toBeTruthy();
-  expect(screen.getByPlaceholderText("Style").readOnly).toBe(false);
+  expect(fieldButton("Style").disabled).toBe(false);
 });
 
 test("Delete: confirmation popup; Cancel sends nothing, Yes, Delete removes the report", async () => {

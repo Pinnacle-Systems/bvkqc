@@ -4,6 +4,9 @@ import Loader from "../Loader";
 
 const PAGE_SIZES = [10, 16, 25, 50];
 const ACTIONS_WIDTH = 80;
+const TOUCH_ACTIONS_WIDTH = 132; // three 40px buttons on touch screens
+const isTouchScreen = () =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 
 const ActiveBadge = ({ active }) => (
   <div
@@ -18,22 +21,40 @@ const ActiveBadge = ({ active }) => (
   </div>
 );
 
+// Colour chip for "swatch" columns: row[key] is a #RRGGBB hex. Empty -> hatched "no colour" chip.
+// The gray-300 border keeps white / very light colours visible on the white rows.
+const NO_COLOUR_BG =
+  "repeating-linear-gradient(45deg, #e5e7eb 0, #e5e7eb 2px, #ffffff 2px, #ffffff 5px)";
+export const Swatch = ({ hex, size = 16 }) => (
+  <span
+    data-testid="swatch"
+    title={hex || "No colour"}
+    className="inline-block align-middle rounded border border-gray-300 shadow-sm"
+    style={{ width: size, height: size, background: hex || NO_COLOUR_BG }}
+  />
+);
+
+// touch:... = larger sizes on touch screens (iPad); desktops keep the compact sizes.
 const pageBtn =
-  "w-8 h-7 flex items-center justify-center rounded text-gray-500 bg-gray-200 hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-gray-200";
+  "w-8 h-7 flex items-center justify-center rounded text-gray-500 bg-gray-200 hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-gray-200 touch:w-11 touch:h-10";
 
 const inputClass =
-  "mt-1.5 mb-1 w-full px-1.5 py-0.5 text-[11px] font-normal normal-case border border-gray-300 rounded bg-white text-gray-700 focus:outline-none focus:border-blue-500";
+  "mt-1.5 mb-1 w-full px-1.5 py-0.5 text-[11px] font-normal normal-case border border-gray-300 rounded bg-white text-gray-700 focus:outline-none focus:border-blue-500 touch:py-1.5 touch:text-[13px]";
+
+// Row action buttons (View / Edit / Delete): a 40px tap area on touch screens.
+const actionBtn = "touch:p-2.5 touch:-m-1 touch:[&>svg]:h-[18px] touch:[&>svg]:w-[18px]";
 
 /**
  * Compact list table shared by Country Master and Line Master.
  *
- * columns: [{ key, header, width, type?: "sno" | "text" | "status",
+ * columns: [{ key, header, width, type?: "sno" | "text" | "status" | "swatch",
  *             searchable?, filterOptions?, align? }]
  *   - "sno"    serial number column
  *   - "text"   plain value of row[key]; `searchable` adds a filter input;
  *              `filterOptions` ([{ value, label }]) adds an All / <options> dropdown
  *              that keeps rows whose row[key] equals the chosen value
  *   - "status" green/red badge from row[key]; adds an All/Active/Inactive filter
+ *   - "swatch" colour chip from row[key] (#RRGGBB), hatched when empty (Color Master)
  *
  * Column filters, status filter and pagination run in the browser.
  * Optionally one text column can be bound to the parent's (API) search via
@@ -89,8 +110,9 @@ const CompactMasterTable = ({
   const startIndex = (currentPage - 1) * rowsPerPage;
   const currentData = filteredData.slice(startIndex, startIndex + rowsPerPage);
   const colCount = columns.length + 1;
+  const actionsWidth = isTouchScreen() ? TOUCH_ACTIONS_WIDTH : ACTIONS_WIDTH;
   const tableWidth =
-    columns.reduce((sum, c) => sum + c.width, 0) + ACTIONS_WIDTH;
+    columns.reduce((sum, c) => sum + c.width, 0) + actionsWidth;
 
   useEffect(() => {
     setCurrentPage(1);
@@ -117,6 +139,7 @@ const CompactMasterTable = ({
   const renderCell = (col, row, index) => {
     if (col.type === "sno") return startIndex + index + 1;
     if (col.type === "status") return <ActiveBadge active={Boolean(row[col.key])} />;
+    if (col.type === "swatch") return <Swatch hex={row[col.key]} />;
     return row[col.key];
   };
 
@@ -124,14 +147,14 @@ const CompactMasterTable = ({
     <div className="flex flex-col bg-[#f1f1f0] h-[calc(100vh-150px)] min-h-[320px]">
       <div className="flex-1 overflow-auto custom-scrollbar">
         <table
-          style={{ width: tableWidth }}
-          className="max-w-full table-fixed border-collapse text-[12px]"
+          style={{ width: tableWidth, minWidth: "100%" }}
+          className="table-fixed border-collapse text-[12px]"
         >
           <colgroup>
             {columns.map((col) => (
               <col key={col.key} style={{ width: col.width }} />
             ))}
-            <col style={{ width: ACTIONS_WIDTH }} />
+            <col style={{ width: actionsWidth }} />
           </colgroup>
           <thead>
             <tr>
@@ -184,7 +207,7 @@ const CompactMasterTable = ({
                   )}
                 </th>
               ))}
-              <th className={thClass}>Actions</th>
+              <th className={`${thClass} sticky right-0 z-10`}>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -207,7 +230,7 @@ const CompactMasterTable = ({
               currentData.map((row, index) => (
                 <tr
                   key={row.id ?? index}
-                  className={`h-[29px] cursor-pointer hover:bg-gray-50 ${
+                  className={`h-[29px] touch:h-11 touch:text-[13px] cursor-pointer hover:bg-gray-50 ${
                     index % 2 === 0 ? "bg-white" : "bg-gray-100"
                   }`}
                 >
@@ -223,13 +246,13 @@ const CompactMasterTable = ({
                       {renderCell(col, row, index)}
                     </td>
                   ))}
-                  <td className="px-2">
-                    <div className="flex items-center justify-center gap-2">
+                  <td className={`px-2 sticky right-0 z-10 ${index % 2 === 0 ? "bg-white" : "bg-gray-100"}`}>
+                    <div className="flex items-center justify-center gap-2 touch:gap-1">
                       <button
                         type="button"
                         title="View"
                         onClick={() => openView(row.id)}
-                        className="text-blue-600 hover:text-blue-800"
+                        className={`text-blue-600 hover:text-blue-800 ${actionBtn}`}
                       >
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -249,7 +272,7 @@ const CompactMasterTable = ({
                         type="button"
                         title="Edit"
                         onClick={() => openEdit(row.id)}
-                        className="text-green-600 hover:text-green-800"
+                        className={`text-green-600 hover:text-green-800 ${actionBtn}`}
                       >
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -287,11 +310,11 @@ const CompactMasterTable = ({
                           onDataClick(row.id);
                           deleteData();
                         }}
-                        className={
+                        className={`${actionBtn} ${
                           row.hasChildRecords
                             ? "text-red-800 opacity-40 cursor-not-allowed"
                             : "text-red-800 hover:text-red-900"
-                        }
+                        }`}
                       >
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -326,7 +349,7 @@ const CompactMasterTable = ({
           <select
             value={rowsPerPage}
             onChange={(e) => setRowsPerPage(Number(e.target.value))}
-            className="px-1 py-0.5 border border-gray-300 rounded bg-white"
+            className="px-1 py-0.5 border border-gray-300 rounded bg-white touch:py-2 touch:px-2 touch:text-[14px]"
           >
             {PAGE_SIZES.map((n) => (
               <option key={n} value={n}>
@@ -355,7 +378,7 @@ const CompactMasterTable = ({
           >
             <ChevronLeft size={14} />
           </button>
-          <span className="w-8 h-7 flex items-center justify-center rounded bg-indigo-800 text-white font-medium">
+          <span className="w-8 h-7 flex items-center justify-center rounded bg-indigo-800 text-white font-medium touch:w-11 touch:h-10">
             {currentPage}
           </span>
           <button

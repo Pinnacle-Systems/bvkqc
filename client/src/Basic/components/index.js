@@ -12,6 +12,10 @@ export { default as StateMaster } from "./StateMaster";
 export { default as CountryMaster } from "./CountryMaster";
 export { default as CurrencyMaster } from "./CurrencyMaster";
 export { default as ColorMaster } from "./ColorMaster";
+export { default as StyleMaster } from "./StyleMaster";
+export { default as FusingMachineQualityCheck } from "./FusingMachineQualityCheck";
+export { default as EndLineCheckingReport } from "./EndLineCheckingReport";
+export { default as MeasurementCheckReport } from "./MeasurementCheckReport";
 export { default as Dashboard } from "./Dashboard"
 export { default as PageMaster } from "./PageMaster";
 export { default as CityMaster } from "./CityMaster";
@@ -41,6 +45,7 @@ export { default as MachineMaster } from "./MachineMaster";
 export { default as ProcessMaster } from "./ProcessMaster";
 export { default as InlineQualityReport } from "./InlineQualityReport";
 export { default as CriticalCheckPointReport } from "./CriticalCheckPointReport";
+export { default as FirstOutputInspection } from "./FirstOutputInspection";
 export { default as MachineOilLeakage } from "./MachineOilLeakage";
 export { default as GridTable } from "./GridTable";
 export { default as Role } from "./RoleMaster";

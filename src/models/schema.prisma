@@ -54,6 +54,8 @@ model Company {
   TermsAndConditions TermsAndConditions[]
   OrderImport        OrderImport[]
   LineMaster         LineMaster[]
+  Color              Color[]
+  Style              Style[]
 }
 
 model Subscription {
@@ -94,6 +96,10 @@ model Branch {
   Allocation                   Allocation[]
   LineAllocationInchargeMaster LineAllocationInchargeMaster[]
   LineMaster                   LineMaster[]
+  FirstOutputInspection        FirstOutputInspection[]
+  FusingMachineQualityCheck    FusingMachineQualityCheck[]
+  EndLineCheckingReport        EndLineCheckingReport[]
+  MeasurementCheckReport       MeasurementCheckReport[]
 }
 
 model UserOnBranch {
@@ -171,6 +177,7 @@ model User {
   user                        MailTransaction[]    @relation(name: "user")
   SAqlInspection              SAqlInspection[]
   MachineOilLeakage           MachineOilLeakage[]
+  criticalCheckPointSupSigns  CriticalCheckPointReportRow[] @relation("CriticalCheckPointSupSignUser")
 }
 
 model Employee {
@@ -230,6 +237,11 @@ model Employee {
   SAqlInspection          SAqlInspection[]
   InlineQualityReportRow  InlineQualityReportRow[]
   CriticalCheckPointReport CriticalCheckPointReport[]
+  FirstOutputInspectionNqa     FirstOutputInspection[]        @relation("FirstOutputInspectionNqa")
+  FirstOutputInspectionQa      FirstOutputInspection[]        @relation("FirstOutputInspectionQa")
+  FirstOutputInspectionHop     FirstOutputInspection[]        @relation("FirstOutputInspectionHop")
+  FirstOutputInspectionQc      FirstOutputInspection[]        @relation("FirstOutputInspectionQc")
+  FusingMachineQualityCheckRow FusingMachineQualityCheckRow[]
 }
 
 model FinYear {
@@ -355,6 +367,36 @@ model Currency {
   companyId Int?
   active    Boolean  @default(true)
   Party     Party[]
+}
+
+// Color Master: garment colours with an optional Pantone code and a #RRGGBB hex for the swatch.
+// Order Import (src/query/masters.js) also reads / creates rows here by name only.
+model Color {
+  id        Int      @id @default(autoincrement())
+  name      String
+  pantone   String?
+  hex       String?
+  isGrey    Boolean  @default(false)
+  Company   Company? @relation(fields: [companyId], references: [id])
+  companyId Int?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@unique([companyId, name])
+}
+
+// Style Master: garment style numbers picked in the QC reports (Inline Quality 7 Point,
+// Critical Check Point, First Output / Mid Inspection). Reports keep the style no as text.
+model Style {
+  id          Int      @id @default(autoincrement())
+  styleNo     String
+  description String?
+  Company     Company? @relation(fields: [companyId], references: [id])
+  companyId   Int?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@unique([companyId, styleNo])
 }
 
 model Party {
@@ -855,6 +897,8 @@ model LineMaster {
   SAqlInspection         SAqlInspection[]
   MachineMaster          MachineMaster[]
   InlineQualityReport    InlineQualityReport[]
+  FusingMachineQualityCheck FusingMachineQualityCheck[]
+  EndLineCheckingReport  EndLineCheckingReport[]
 }
 
 model Product {
@@ -1130,6 +1174,7 @@ model MachineMaster {
   MachineOilLeakage      MachineOilLeakage[]
   InlineQualityReportRow InlineQualityReportRow[]
   CriticalCheckPointReport CriticalCheckPointReport[]
+  FusingMachineQualityCheckRow FusingMachineQualityCheckRow[]
 
   @@unique([companyId, code])
   @@index([lineId])
@@ -1293,10 +1338,242 @@ model CriticalCheckPointReportRow {
   Defect      Defect                   @relation(fields: [defectId], references: [id])
   okPcs       Int
   totalDefect Int
-  rectified   String?
-  supSign     String?
+  rectified     String?
+  supSign       String?
+  supSignUserId Int?
+  SupSignUser   User?                    @relation("CriticalCheckPointSupSignUser", fields: [supSignUserId], references: [id])
 
   @@index([reportId])
   @@index([operationId])
   @@index([defectId])
+  @@index([supSignUserId])
+}
+
+// First Output / Mid Inspection Report: one record per paper sheet (no detail rows).
+// inspectionType "FIRST_OUTPUT" | "MID"; productionStatus "CUT" | "PRINT" | "EMB" | "STITCH" | "PACK";
+// firstOfBulk is a comma list of FABRIC, PRINT, EMB, STITCH, WASH, PACK; result "OK" | "NOT_OK" | "HOLD".
+// defectPercent is worked out by the server from pcsChecked and defectivePcs.
+// The NQA and QA chosen in the header are also the NQA and QA who sign the sheet.
+// Branch (unit) and employees used by a report cannot be deleted.
+model FirstOutputInspection {
+  id                 Int       @id @default(autoincrement())
+  companyId          Int
+  branchId           Int?
+  Branch             Branch?   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  inspectionType     String
+  reportDate         DateTime  @db.Date
+  styleNo            String
+  colour             String
+  poNo               String?
+  orderQty           Int?
+  nqaId              Int?
+  Nqa                Employee? @relation("FirstOutputInspectionNqa", fields: [nqaId], references: [id], onDelete: Restrict)
+  qaId               Int?
+  Qa                 Employee? @relation("FirstOutputInspectionQa", fields: [qaId], references: [id], onDelete: Restrict)
+  productionStatus   String
+  pcsChecked         Int
+  defectivePcs       Int
+  defectPercent      Decimal   @db.Decimal(5, 2)
+  firstOfBulk        String?
+  observations       String?   @db.Text
+  measurement        String?   @db.Text
+  correctiveAction   String?   @db.Text
+  qaComments         String?   @db.Text
+  result             String
+  resubmission       Boolean
+  headOfProductionId Int?
+  HeadOfProduction   Employee? @relation("FirstOutputInspectionHop", fields: [headOfProductionId], references: [id], onDelete: Restrict)
+  qcId               Int?
+  Qc                 Employee? @relation("FirstOutputInspectionQc", fields: [qcId], references: [id], onDelete: Restrict)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([companyId, reportDate])
+  @@index([branchId])
+  @@index([nqaId])
+  @@index([qaId])
+  @@index([headOfProductionId])
+  @@index([qcId])
+}
+
+// Fusing Machine Quality Check: one header per paper sheet (unit, team = Line Master, date) and a row per
+// hourly check of a fusing machine: machine, operator, hour, style, colour, and the temperature (C),
+// pressure (bar) and time (sec) settings as required vs actual (+ a sample reading for temp / pressure).
+// result "OK" | "NOT_OK"; a NOT_OK row must say its corrective action. Style / colour are kept as text,
+// like the other QC reports. Rows go with their report; masters used by a report cannot be deleted.
+model FusingMachineQualityCheck {
+  id         Int                            @id @default(autoincrement())
+  companyId  Int
+  branchId   Int?
+  Branch     Branch?                        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  reportDate DateTime                       @db.Date
+  lineId     Int
+  Line       LineMaster                     @relation(fields: [lineId], references: [id])
+  createdAt  DateTime                       @default(now())
+  updatedAt  DateTime                       @updatedAt
+  Rows       FusingMachineQualityCheckRow[]
+
+  @@index([companyId, reportDate])
+  @@index([branchId])
+  @@index([lineId])
+}
+
+model FusingMachineQualityCheckRow {
+  id               Int                       @id @default(autoincrement())
+  reportId         Int
+  Report           FusingMachineQualityCheck @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  rowNo            Int
+  machineId        Int
+  Machine          MachineMaster             @relation(fields: [machineId], references: [id])
+  operatorId       Int
+  Operator         Employee                  @relation(fields: [operatorId], references: [id])
+  // "HH:mm" on the 24 hour clock
+  hourFrom         String
+  hourTo           String
+  styleNo          String
+  colour           String
+  tempReq          Decimal                   @db.Decimal(6, 2)
+  tempAct          Decimal                   @db.Decimal(6, 2)
+  tempSample       Decimal?                  @db.Decimal(6, 2)
+  pressureReq      Decimal                   @db.Decimal(6, 2)
+  pressureAct      Decimal                   @db.Decimal(6, 2)
+  pressureSample   Decimal?                  @db.Decimal(6, 2)
+  timeReq          Decimal                   @db.Decimal(6, 2)
+  timeAct          Decimal                   @db.Decimal(6, 2)
+  remarks          String?
+  result           String
+  correctiveAction String?
+
+  @@index([reportId])
+  @@index([machineId])
+  @@index([operatorId])
+}
+
+// 100% End Line Checking Report: one header per paper sheet (unit, line, style, colour, date), a row per
+// working hour (production output and good pieces; defect pcs = output - good) and, under each hour, the
+// count of every defect column filled on the sheet. `defect` is the column key (see END_LINE_DEFECTS in
+// the service) and `code` the defect code written next to the count (ST, BS, LBC ...), if any.
+// The sheet's Top 3 Defects / Root Cause / Corrective Action Taken are kept on the header.
+model EndLineCheckingReport {
+  id                Int                   @id @default(autoincrement())
+  companyId         Int
+  branchId          Int?
+  Branch            Branch?               @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  reportDate        DateTime              @db.Date
+  lineId            Int
+  Line              LineMaster            @relation(fields: [lineId], references: [id])
+  styleNo           String
+  colour            String
+  topDefect1        String?
+  rootCause1        String?
+  correctiveAction1 String?
+  topDefect2        String?
+  rootCause2        String?
+  correctiveAction2 String?
+  topDefect3        String?
+  rootCause3        String?
+  correctiveAction3 String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  Hours             EndLineCheckingHour[]
+
+  @@index([companyId, reportDate])
+  @@index([branchId])
+  @@index([lineId])
+}
+
+model EndLineCheckingHour {
+  id         Int                     @id @default(autoincrement())
+  reportId   Int
+  Report     EndLineCheckingReport   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  // 1 = 1st Hr, 2 = 2nd Hr ...
+  hourNo     Int
+  prodOutput Int
+  goodPcs    Int
+  Defects    EndLineCheckingDefect[]
+
+  @@unique([reportId, hourNo])
+}
+
+model EndLineCheckingDefect {
+  id     Int                 @id @default(autoincrement())
+  hourId Int
+  Hour   EndLineCheckingHour @relation(fields: [hourId], references: [id], onDelete: Cascade)
+  defect String
+  qty    Int
+  code   String?
+
+  @@index([hourId])
+}
+
+// Measurement Check Report: one header per paper sheet (style, colour, order details, stage such as
+// "AFTER IRONING") with its size columns and measurement points. For each point and size: the spec and
+// the deviation of each sample piece from it (dev1 = piece 1 ... up to pieceCount, in inches, + / -).
+// A deviation beyond the point's tolerance is out of tolerance (circled on the paper sheet).
+model MeasurementCheckReport {
+  id            Int                     @id @default(autoincrement())
+  companyId     Int
+  branchId      Int?
+  Branch        Branch?                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  reportDate    DateTime                @db.Date
+  stage         String?
+  orderNo       String?
+  styleNo       String
+  colour        String
+  fabric        String?
+  gsm           String?
+  destination   String?
+  toNo          String?
+  poNo          String?
+  orderQty      Int?
+  inspectionQty Int?
+  // sample pieces measured per size (1 .. 5)
+  pieceCount    Int
+  comments      String?                 @db.VarChar(1000)
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  Sizes         MeasurementCheckSize[]
+  Points        MeasurementCheckPoint[]
+
+  @@index([companyId, reportDate])
+  @@index([companyId, styleNo])
+  @@index([branchId])
+}
+
+model MeasurementCheckSize {
+  id       Int                    @id @default(autoincrement())
+  reportId Int
+  Report   MeasurementCheckReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  // column order on the sheet, from 1
+  sizeNo   Int
+  size     String
+
+  @@unique([reportId, sizeNo])
+}
+
+model MeasurementCheckPoint {
+  id          Int                     @id @default(autoincrement())
+  reportId    Int
+  Report      MeasurementCheckReport  @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  rowNo       Int
+  description String
+  tolerance   Decimal                 @db.Decimal(7, 4)
+  Values      MeasurementCheckValue[]
+
+  @@index([reportId])
+}
+
+model MeasurementCheckValue {
+  id      Int                   @id @default(autoincrement())
+  pointId Int
+  Point   MeasurementCheckPoint @relation(fields: [pointId], references: [id], onDelete: Cascade)
+  sizeNo  Int
+  spec    Decimal?              @db.Decimal(8, 4)
+  dev1    Decimal?              @db.Decimal(7, 4)
+  dev2    Decimal?              @db.Decimal(7, 4)
+  dev3    Decimal?              @db.Decimal(7, 4)
+  dev4    Decimal?              @db.Decimal(7, 4)
+  dev5    Decimal?              @db.Decimal(7, 4)
+
+  @@unique([pointId, sizeNo])
 }

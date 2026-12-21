@@ -13,6 +13,8 @@ jest.mock("react-secure-storage", () => ({
     getItem: (key) => {
       if (String(key).endsWith("currentFinYearActive")) return true;
       if (String(key).endsWith("defaultAdmin")) return "true";
+      if (String(key).endsWith("userId")) return "7";
+      if (String(key).endsWith("username")) return "SUPERVISOR1";
       if (String(key) === "partialDefectSaves") return "[]";
       return "1";
     },
@@ -80,6 +82,14 @@ const SAVED = {
   ],
 };
 
+// Style Master / Color Master rows for the Style and Colour dropdowns.
+const STYLES = ["CRC-123", "66655", "70000", "66622", "PL-1"].map((styleNo, i) => ({ id: i + 1, styleNo, active: true }));
+const COLORS = [
+  { id: 1, name: "WHITE", hex: "#FFFFFF", active: true },
+  { id: 2, name: "BLACK", hex: "#000000", active: true },
+  { id: 3, name: "DARK PURPLE", hex: "#4B2D73", active: true },
+];
+
 beforeEach(() => {
   process.env.REACT_APP_SERVER_URL = "http://test.local/";
   store.dispatch(criticalCheckPointReportApi.util.resetApiState());
@@ -96,6 +106,8 @@ beforeEach(() => {
     const path = new URL(req.url).pathname;
     calls.push(`${method} ${path}`);
 
+    if (method === "GET" && path === "/style") return json({ statusCode: 0, data: STYLES });
+    if (method === "GET" && path === "/color") return json({ statusCode: 0, data: COLORS });
     if (method === "GET" && path === "/machine") return json({ statusCode: 0, data: MACHINES });
     if (method === "GET" && path === "/employees") return json({ statusCode: 0, data: EMPLOYEES });
     if (method === "GET" && path === "/process") return json({ statusCode: 0, data: PROCESSES });
@@ -129,6 +141,15 @@ const renderScreen = () =>
   );
 
 // Open a dropdown (by its placeholder) and pick an option from its list.
+// Style / Colour are master dropdowns: find the dropdown button by its label, and pick an option.
+const fieldButton = (label) => {
+  const el = Array.from(document.querySelectorAll("label")).find((l) => l.textContent.replace(/\*/g, "").trim() === label);
+  return el ? el.parentElement.querySelector("button") : null;
+};
+const pickFrom = async (label, option) => {
+  fireEvent.click(fieldButton(label));
+  fireEvent.click(await screen.findByText(option, { selector: "li span" }));
+};
 const choose = async (placeholder, option, index = 0) => {
   fireEvent.click(screen.getAllByText(placeholder)[index]);
   fireEvent.click(await screen.findByText(option, { selector: "li" }));
@@ -163,8 +184,8 @@ const fillHeader = async () => {
   await choose("Select team no", "MN1 - MACHINE 1");
   await choose("Select name", "SUVITHA");
   await choose("Select operation", "SIDE POCKET", 0); // header operation
-  fireEvent.change(screen.getByPlaceholderText("Style No"), { target: { value: "66655" } });
-  fireEvent.change(screen.getByPlaceholderText("Color"), { target: { value: "black" } });
+  await pickFrom("Style No", "66655");
+  await pickFrom("Color", "BLACK");
 };
 const fillRow = async (row, { from, to, chk, ok, total, rectified = "OK", sign = "NK" }) => {
   setHour(row, from, to);
@@ -196,7 +217,9 @@ test("List shows Team No, Name, Operation, Style No, Date, Color with View / Edi
 test("Add screen: report details, 9 table columns, today's date, dropdowns fed by the masters", async () => {
   await openAdd();
   expect(screen.getByText("Report Details")).toBeTruthy();
-  ["Style No", "Color"].forEach((p) => expect(screen.getByPlaceholderText(p)).toBeTruthy());
+  // Style No and Color are dropdowns fed by Style Master / Color Master
+  expect(screen.getByText("Select style")).toBeTruthy();
+  expect(screen.getByText("Select colour")).toBeTruthy();
   expect(document.querySelector('input[type="date"]').value).toBe(today());
 
   const headers = Array.from(document.querySelectorAll("thead th")).map((th) => th.textContent).filter(Boolean);
@@ -209,12 +232,14 @@ test("Add screen: report details, 9 table columns, today's date, dropdowns fed b
   expect(await optionsOf("Select operation", 0)).toEqual(["SIDE POCKET", "SHOULDER"]);
   expect(await optionsOf("Select operation", 1)).toEqual(["SIDE POCKET", "SHOULDER"]);
   expect(await optionsOf("Select defect")).toEqual(["OPEN", "PUCKERING"]);
+  expect(await optionsOf("Select style")).toEqual(STYLES.map((st) => st.styleNo));
+  expect(await optionsOf("Select colour")).toEqual(["WHITE", "BLACK", "DARK PURPLE"]);
   ["GET /machine", "GET /employees", "GET /process", "GET /defects"].forEach((c) => expect(calls).toContain(c));
 });
 
 test("Team No dropdown offers + Add New Machine No, which opens the real Machine Master form and keeps the report data", async () => {
   await openAdd();
-  fireEvent.change(screen.getByPlaceholderText("Style No"), { target: { value: "66655" } });
+  await pickFrom("Style No", "66655");
   fireEvent.change(screen.getByLabelText("CHK Qty row 1"), { target: { value: "31" } });
 
   fireEvent.click(screen.getAllByText("Select team no")[0]);
@@ -228,13 +253,13 @@ test("Team No dropdown offers + Add New Machine No, which opens the real Machine
 
   fireEvent.click(screen.getAllByText("Cancel", { selector: "button" }).pop()); // the popup's, rendered last
   await waitFor(() => expect(screen.queryByText("Add New Machine", { selector: "h2" })).toBeNull());
-  expect(screen.getByPlaceholderText("Style No").value).toBe("66655");
+  expect(fieldButton("Style No").textContent).toContain("66655");
   expect(screen.getByLabelText("CHK Qty row 1").value).toBe("31");
 });
 
 test("Name dropdown offers + Add New Employee, which opens the real Employee Master form and keeps the report data", async () => {
   await openAdd();
-  fireEvent.change(screen.getByPlaceholderText("Style No"), { target: { value: "66655" } });
+  await pickFrom("Style No", "66655");
 
   fireEvent.click(screen.getAllByText("Select name")[0]);
   expect(await screen.findByText("SAGAR", { selector: "li" })).toBeTruthy();
@@ -244,12 +269,12 @@ test("Name dropdown offers + Add New Employee, which opens the real Employee Mas
   expect(await screen.findByText(/Add New Employee/i, { selector: "h2, h1, h3" })).toBeTruthy();
   fireEvent.click(screen.getAllByText("Cancel", { selector: "button" }).pop()); // the popup's, rendered last
   await waitFor(() => expect(screen.queryByText(/Add New Employee/i, { selector: "h2, h1, h3" })).toBeNull());
-  expect(screen.getByPlaceholderText("Style No").value).toBe("66655");
+  expect(fieldButton("Style No").textContent).toContain("66655");
 });
 
 test("Operation dropdown offers + Add New Operation, which opens the real Process Master form and keeps the report data", async () => {
   await openAdd();
-  fireEvent.change(screen.getByPlaceholderText("Style No"), { target: { value: "66655" } });
+  await pickFrom("Style No", "66655");
 
   fireEvent.click(screen.getAllByText("Select operation")[0]);
   expect(await screen.findByText("SHOULDER", { selector: "li" })).toBeTruthy();
@@ -258,7 +283,7 @@ test("Operation dropdown offers + Add New Operation, which opens the real Proces
   expect(await screen.findByText("Add New Process", { selector: "h2" })).toBeTruthy();
   fireEvent.click(screen.getByLabelText("Close"));
   await waitFor(() => expect(screen.queryByText("Add New Process", { selector: "h2" })).toBeNull());
-  expect(screen.getByPlaceholderText("Style No").value).toBe("66655");
+  expect(fieldButton("Style No").textContent).toContain("66655");
 });
 
 test("Quantity boxes take whole numbers only; Add Row / Delete Row keep what was typed and S.No in step", async () => {
@@ -328,6 +353,8 @@ test("Save: confirmation popup, then POST of the header and every filled row; li
   await fillHeader();
   await fillRow(1, { from: "08:30", to: "09:30", chk: "31", ok: "30", total: "1" });
   await fillRow(2, { from: "09:30", to: "19:30", chk: "32", ok: "32", total: "0", rectified: "", sign: "" });
+  // Tapping Sign stamps the logged-in username and its userId
+  fireEvent.click(screen.getByLabelText("Sign row 2"));
 
   fireEvent.click(screen.getByText("Save"));
   expect(await screen.findByText("Are you sure you want to save the details?")).toBeTruthy();
@@ -346,8 +373,8 @@ test("Save: confirmation popup, then POST of the header and every filled row; li
     colour: "BLACK",
   });
   expect(bodies[0].rows).toEqual([
-    { hourFrom: "08:30", hourTo: "09:30", chkQty: 31, operationId: 5, defectId: 2, okPcs: 30, totalDefect: 1, rectified: "OK", supSign: "NK" },
-    { hourFrom: "09:30", hourTo: "19:30", chkQty: 32, operationId: 5, defectId: 2, okPcs: 32, totalDefect: 0, rectified: "", supSign: "" },
+    { hourFrom: "08:30", hourTo: "09:30", chkQty: 31, operationId: 5, defectId: 2, okPcs: 30, totalDefect: 1, rectified: "OK", supSign: "NK", supSignUserId: null },
+    { hourFrom: "09:30", hourTo: "19:30", chkQty: 32, operationId: 5, defectId: 2, okPcs: 32, totalDefect: 0, rectified: "", supSign: "SUPERVISOR1", supSignUserId: 7 },
   ]);
 
   // back on the list, which refreshed
@@ -371,9 +398,9 @@ test("Edit loads the header and every saved row, then PUTs the change", async ()
   renderScreen();
   await screen.findByText("66655");
   fireEvent.click(screen.getAllByTitle("Edit")[0]);
-  expect(await screen.findByDisplayValue("66655")).toBeTruthy();
+  await waitFor(() => expect(fieldButton("Style No")?.textContent).toContain("66655"));
   expect(screen.getByText("Edit Report")).toBeTruthy();
-  expect(screen.getByDisplayValue("BLACK")).toBeTruthy();
+  expect(fieldButton("Color").textContent).toContain("BLACK");
   expect(screen.getByText("MN1 - MACHINE 1")).toBeTruthy();
   expect(screen.getByText("SUVITHA")).toBeTruthy();
   expect(screen.getByLabelText("Hour from row 1").value).toBe("08:30");
@@ -384,7 +411,7 @@ test("Edit loads the header and every saved row, then PUTs the change", async ()
   // the saved rows, then blank rows up to 10
   expect(document.querySelectorAll("tbody tr")).toHaveLength(10);
 
-  fireEvent.change(screen.getByPlaceholderText("Style No"), { target: { value: "70000" } });
+  await pickFrom("Style No", "70000");
   fireEvent.click(screen.getByText("Update"));
   expect(await screen.findByText("Are you sure you want to update the details?")).toBeTruthy();
   fireEvent.click(screen.getByText("Yes, Update"));
@@ -402,7 +429,7 @@ test("Edit keeps every saved row when there are more than 10, and Update does no
     renderScreen();
     await screen.findByText("66655");
     fireEvent.click(screen.getAllByTitle("Edit")[0]);
-    expect(await screen.findByDisplayValue("66655")).toBeTruthy();
+    await waitFor(() => expect(fieldButton("Style No")?.textContent).toContain("66655"));
     expect(document.querySelectorAll("tbody tr")).toHaveLength(12); // none dropped, none added
     fireEvent.click(screen.getByText("Add Row"));
     fireEvent.click(screen.getByText("Update"));
@@ -419,19 +446,19 @@ test("View is read-only: no Save, no Add Row, inputs locked; Edit makes it edita
   renderScreen();
   await screen.findByText("66655");
   fireEvent.click(screen.getAllByTitle("View")[0]);
-  expect(await screen.findByDisplayValue("66655")).toBeTruthy();
+  await waitFor(() => expect(fieldButton("Style No")?.textContent).toContain("66655"));
   expect(screen.getByText("View Report")).toBeTruthy();
   expect(screen.queryByText("Update")).toBeNull();
   expect(screen.queryByText("Add Row")).toBeNull();
   expect(screen.queryByLabelText("Delete row 1")).toBeNull();
-  expect(screen.getByPlaceholderText("Style No").readOnly).toBe(true);
+  expect(fieldButton("Style No").disabled).toBe(true);
   expect(screen.getByLabelText("CHK Qty row 1").readOnly).toBe(true);
   expect(screen.getByLabelText("Hour from row 1").disabled).toBe(true);
   expect(screen.getByLabelText("Rectified row 1").readOnly).toBe(true);
 
   fireEvent.click(screen.getByText("Edit"));
   expect(screen.getByText("Update")).toBeTruthy();
-  expect(screen.getByPlaceholderText("Style No").readOnly).toBe(false);
+  expect(fieldButton("Style No").disabled).toBe(false);
 });
 
 test("Delete: confirmation popup; Cancel sends nothing, Yes, Delete removes the report and refreshes the list", async () => {
@@ -449,4 +476,57 @@ test("Delete: confirmation popup; Cancel sends nothing, Yes, Delete removes the 
   await waitFor(() => expect(screen.queryByText("66655")).toBeNull());
   expect(await screen.findByText("Deleted Successfully")).toBeTruthy();
   expect(screen.getByText("PL-1")).toBeTruthy();
+});
+
+describe("tablet (iPad portrait)", () => {
+  const mockTablet = () => {
+    window.matchMedia = jest.fn((query) => ({
+      matches: query.includes("pointer: coarse") || query.includes("max-width"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  };
+  afterEach(() => {
+    delete window.matchMedia;
+    window.localStorage.clear();
+  });
+
+  test("Starting a new row fills the next hour after the row above; a row started with its own hour keeps it", async () => {
+    await openAdd();
+    setHour(1, "09:30", "10:30");
+    fireEvent.change(screen.getByLabelText("CHK Qty row 2"), { target: { value: "5" } });
+    expect(screen.getByLabelText("Hour from row 2").value).toBe("10:30");
+    expect(screen.getByLabelText("Hour to row 2").value).toBe("11:30");
+
+    fireEvent.change(screen.getByLabelText("Hour from row 3"), { target: { value: "13:00" } });
+    expect(screen.getByLabelText("Hour to row 3").value).toBe("");
+  });
+
+  test("One card per row with the same fields; Delete row; the layout switch brings the table back with the values", async () => {
+    mockTablet();
+    await openAdd();
+    expect(document.querySelector("table")).toBeNull();
+    expect(screen.getAllByTestId("row-card")).toHaveLength(10);
+
+    const card = screen.getAllByTestId("row-card")[0];
+    setHour(1, "09:30", "10:30");
+    fireEvent.change(screen.getByLabelText("CHK Qty row 1"), { target: { value: "31" } });
+    fireEvent.click(within(card).getByText("Select operation"));
+    fireEvent.click(await screen.findByText("SIDE POCKET", { selector: "li" }));
+    fireEvent.click(within(card).getByText("Select defect"));
+    fireEvent.click(await screen.findByText("OPEN", { selector: "li" }));
+    expect(within(card).getByText("SIDE POCKET")).toBeTruthy();
+    expect(within(card).getByText("OPEN")).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText("Delete row 2"));
+    expect(screen.getAllByTestId("row-card")).toHaveLength(9);
+
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(document.querySelector("table")).toBeTruthy();
+    expect(screen.queryAllByTestId("row-card")).toHaveLength(0);
+    expect(screen.getByLabelText("CHK Qty row 1").value).toBe("31");
+    expect(screen.getByLabelText("Hour to row 1").value).toBe("10:30");
+    expect(window.localStorage.getItem("qcReportLayout")).toBe("table");
+  });
 });

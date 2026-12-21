@@ -190,7 +190,7 @@ export default function Form() {
   return (
     <div onKeyDown={handleKeyDown}>
       <div className="w-full flex justify-between mb-2 items-center px-0.5">
-        <h5 className="my-1">Line Master</h5>
+        <h5 className="my-1">Size Master</h5>
         <div className="flex items-center">
           <button
             onClick={() => {
