@@ -58,16 +58,26 @@ export const defectName = (key) => DEFECTS.find((d) => d.key === key)?.name ?? k
 // Groups with sub headings take three heading rows; the others span the sub heading row.
 export const hasSubs = (group) => group.subs.some((s) => s.name);
 
-// The defect codes printed down the side of the sheet (written next to a count, e.g. "3 ST").
-export const DEFECT_CODES = [
-  ["ST", "Skip Stitch"], ["BS", "Broken Stitch"], ["OS", "Open Seam"], ["PK", "Puckering"],
-  ["JS", "Joint Stitch"], ["JU", "Joint Uneven"], ["RE", "Raw Edge"], ["SV", "Shade Variation"],
-  ["NH", "Needle Hole"], ["OL", "Oil Stain"], ["SN", "Stain"], ["HO", "Hole"], ["PT", "Pleat"],
-  ["TM", "Tacking Mistake"], ["TT", "Thick/Thin Yarn"], ["YC", "Yarn Contamination"], ["HC", "Half Coverage"],
-  ["NSO", "Neck Shapeout"], ["SB", "Stitch Bent"], ["US", "Uneven Stitch"], ["TC", "Trimmer Cut"],
-  ["HT", "Hem Twist"], ["BU", "Bottom Uneven"], ["LS", "Loose Stitch"], ["LBC", "Label Change"],
-];
 export const CODE_MAX = 20;
+
+/**
+ * The defect codes written next to a count (e.g. "3 ST"), from Defect Master: [[code, name]] of the
+ * active defects that have a code, in the master's order, each code once (upper-cased).
+ * Defects of the groups in excludeGroups (e.g. Inline Quality's "CAP" corrective actions) are left out.
+ */
+export const defectCodesOf = (defects = [], excludeGroups = []) => {
+  const skip = new Set(excludeGroups.map((g) => String(g).trim().toUpperCase()));
+  const seen = new Set();
+  const codes = [];
+  defects.forEach((d) => {
+    const code = String(d?.code ?? "").trim().toUpperCase().slice(0, CODE_MAX);
+    if (!code || d.active === false || seen.has(code)) return;
+    if (skip.has(String(d.DefectGroup?.name ?? "").trim().toUpperCase())) return;
+    seen.add(code);
+    codes.push([code, String(d.name ?? "").trim()]);
+  });
+  return codes;
+};
 
 // 1 -> "1st Hr", 2 -> "2nd Hr", 3 -> "3rd Hr", 11 -> "11th Hr"
 export const hourLabel = (n) => {

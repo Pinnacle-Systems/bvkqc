@@ -8,21 +8,22 @@ import {
   useUpdateEndLineCheckingReportMutation,
 } from "../../../redux/services/EndLineCheckingReportService";
 import { useGetLineMasterQuery } from "../../../redux/services/LineMasterService";
+import { useGetDefectQuery } from "../../../redux/services/DefectMasterService";
 import { SearchableDropdown } from "../../../Inputs";
 import { ColourDropdown, StyleDropdown } from "../ReportMasterFields";
 import Modal from "../../../UiComponents/Modal";
 import LineMaster from "../LineMaster";
 import { confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 import Loader from "../Loader";
-import { DateField, HeaderCard, buildOptions, cellInput, gridLine, headCell } from "../InlineQualityReport/InlineQualityReportForm";
+import { CAP_GROUP, DateField, HeaderCard, buildOptions, cellInput, gridLine, headCell } from "../InlineQualityReport/InlineQualityReportForm";
 import {
   CODE_MAX,
   DEFAULT_HOURS,
   DEFECTS,
-  DEFECT_CODES,
   DEFECT_GROUPS,
   MAX_HOURS,
   REPORT_TITLE,
+  defectCodesOf,
   defectMapOf,
   defectPcsOf,
   defectPercentOf,
@@ -83,6 +84,10 @@ export default function EndLineCheckingReportForm({ id = "", readOnly = false, o
   const [updateReport] = useUpdateEndLineCheckingReportMutation();
   // Same Line Master call as the other reports (so its cached result is shared).
   const { data: lineData } = useGetLineMasterQuery({ params: { companyId: branchId }, searchParams: "" });
+  // Defect codes (ST, BS ...) come from Defect Master; the CAP group holds corrective actions, not defects.
+  // Same call as the other reports (so its cached result is shared).
+  const { data: defectData } = useGetDefectQuery({ params: { companyId }, searchParams: "" });
+  const defectCodes = useMemo(() => defectCodesOf(defectData?.data || [], [CAP_GROUP]), [defectData]);
 
   // Fill the form from the saved report; every hour up to the last saved one (at least 8) is shown.
   useEffect(() => {
@@ -240,7 +245,7 @@ export default function EndLineCheckingReportForm({ id = "", readOnly = false, o
     if (!saved || printing) return;
     setPrinting(true);
     try {
-      await printReport(saved);
+      await printReport({ ...saved, defectCodes });
     } catch (err) {
       toast.error("Could not prepare the PDF");
     } finally {
@@ -490,7 +495,7 @@ export default function EndLineCheckingReportForm({ id = "", readOnly = false, o
               </tbody>
             </table>
             <datalist id={CODE_LIST_ID}>
-              {DEFECT_CODES.map(([code, name]) => (
+              {defectCodes.map(([code, name]) => (
                 <option key={code} value={code}>{name}</option>
               ))}
             </datalist>
@@ -578,13 +583,17 @@ export default function EndLineCheckingReportForm({ id = "", readOnly = false, o
             </tbody>
           </table>
 
-          {/* The defect code legend printed down the side of the sheet */}
-          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] text-gray-500">
-            {DEFECT_CODES.map(([code, name]) => (
-              <span key={code}>
-                <span className="font-semibold text-gray-700">{code}</span>-{name}
-              </span>
-            ))}
+          {/* The defect code legend (printed down the side of the sheet), from Defect Master */}
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] text-gray-500" data-testid="defect-code-legend">
+            {defectCodes.length === 0 ? (
+              <span>No defect codes yet: add them in Defect Master (each defect's Code).</span>
+            ) : (
+              defectCodes.map(([code, name]) => (
+                <span key={code}>
+                  <span className="font-semibold text-gray-700">{code}</span>-{name}
+                </span>
+              ))
+            )}
           </div>
         </div>
       </div>

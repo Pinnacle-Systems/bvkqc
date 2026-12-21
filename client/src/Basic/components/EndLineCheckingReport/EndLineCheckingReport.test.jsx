@@ -7,7 +7,7 @@ import endLineApi from "../../../redux/services/EndLineCheckingReportService";
 import { ConfirmDialogHost } from "../../../ReusableComponents/ConfirmDialog";
 import EndLineCheckingReport from "./index";
 import printReport from "./printReport";
-import { DEFECTS, defectName, hourLabel, topDefectsOf, totalsOf } from "./options";
+import { DEFECTS, defectCodesOf, defectName, hourLabel, topDefectsOf, totalsOf } from "./options";
 import { isBlankHour } from "./EndLineCheckingReportForm";
 
 jest.mock("./printReport", () => ({ __esModule: true, default: jest.fn(() => Promise.resolve()) }));
@@ -44,6 +44,16 @@ const today = () => {
 const LINES = [{ id: 12, lineNo: "12", lineName: "LINE 12", active: true }];
 const STYLES = [{ id: 1, styleNo: "TM-110", active: true }];
 const COLORS = [{ id: 1, name: "WHITE", hex: "#ffffff", active: true }];
+
+// Defect Master rows: only active defects with a code count, each code once; the CAP group is left out.
+const MASTER_DEFECTS = [
+  { id: 1, name: "Skip Stitch", code: "st", active: true, DefectGroup: { name: "INLINE QUALITY" } },
+  { id: 2, name: "Broken Stitch", code: "BS", active: true, DefectGroup: { name: "INLINE QUALITY" } },
+  { id: 3, name: "Retrain operator", code: "RT", active: true, DefectGroup: { name: "cap" } },
+  { id: 4, name: "Old code", code: "OC", active: false, DefectGroup: null },
+  { id: 5, name: "No code", code: "", active: true, DefectGroup: null },
+  { id: 6, name: "Skip Stitch (again)", code: "ST", active: true, DefectGroup: null },
+];
 
 const HANDLING = "LABEL - HANDLING STAIN";
 const TRIMMER = "CHECKING - TRIMMER CUT";
@@ -90,6 +100,7 @@ beforeEach(() => {
     if (method === "GET" && path === "/lineMaster") return json({ statusCode: 0, data: LINES });
     if (method === "GET" && path === "/style") return json({ statusCode: 0, data: STYLES });
     if (method === "GET" && path === "/color") return json({ statusCode: 0, data: COLORS });
+    if (method === "GET" && path === "/defects") return json({ statusCode: 0, data: MASTER_DEFECTS });
 
     if (method === "GET" && path === "/endLineCheckingReport") return json({ statusCode: 0, data: reports });
     if (method === "GET" && path === "/endLineCheckingReport/1") return json({ statusCode: 0, data: SAVED });
@@ -158,6 +169,12 @@ describe("helpers", () => {
     expect(totals.defects.LABEL_HANDLING_STAIN).toBe(3);
     // 3 each: a tie keeps the order of the sheet
     expect(topDefectsOf(totals)).toEqual([HANDLING, TRIMMER]);
+  });
+
+  test("defectCodesOf takes the active coded defects of Defect Master, without the excluded groups", () => {
+    expect(defectCodesOf(MASTER_DEFECTS, ["CAP"])).toEqual([["ST", "Skip Stitch"], ["BS", "Broken Stitch"]]);
+    expect(defectCodesOf(MASTER_DEFECTS).map(([code]) => code)).toEqual(["ST", "BS", "RT"]);
+    expect(defectCodesOf(undefined)).toEqual([]);
   });
 
   test("isBlankHour ignores the hour number", () => {
@@ -285,8 +302,16 @@ test("View is read-only with Print; Edit loads the saved hours in their slots an
   expect(screen.getByLabelText("Top Defect 1").value).toBe("Handling stain");
   expect(screen.queryByText("Add Hour")).toBeNull();
 
+  // the code suggestions and legend come from Defect Master
+  await waitFor(() => expect(screen.getByTestId("defect-code-legend").textContent).toBe("ST-Skip StitchBS-Broken Stitch"));
+  expect(Array.from(document.querySelectorAll("#end-line-defect-codes option")).map((o) => o.value)).toEqual(["ST", "BS"]);
+
   fireEvent.click(screen.getByText("Print"));
-  await waitFor(() => expect(printReport).toHaveBeenCalledWith(expect.objectContaining({ id: 1, lineNo: "12" })));
+  await waitFor(() =>
+    expect(printReport).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1, lineNo: "12", defectCodes: [["ST", "Skip Stitch"], ["BS", "Broken Stitch"]] })
+    )
+  );
 
   fireEvent.click(screen.getByText("Edit"));
   type("Good Pcs 3rd Hr", "111");

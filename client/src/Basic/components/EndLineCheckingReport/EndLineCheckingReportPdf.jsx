@@ -3,7 +3,6 @@ import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import {
   DEFAULT_HOURS,
   DEFECTS,
-  DEFECT_CODES,
   DEFECT_GROUPS,
   REPORT_TITLE,
   defectMapOf,
@@ -116,7 +115,10 @@ const defectText = (cell) => {
   return cell.code ? `${cell.qty} ${cell.code}` : String(cell.qty);
 };
 
-/** The saved report (getEndLineCheckingReportById data) as an A4 landscape PDF. */
+/**
+ * The saved report (getEndLineCheckingReportById data) as an A4 landscape PDF.
+ * report.defectCodes ([[code, name]] from Defect Master) is printed as the code legend.
+ */
 export default function EndLineCheckingReportPdf({ report }) {
   const company = [report.companyName, report.branchName].filter(Boolean).join(" - ");
   const saved = report.hours || [];
@@ -186,7 +188,7 @@ export default function EndLineCheckingReportPdf({ report }) {
               <Cell flex height={20} style={s.left}>{report[`correctiveAction${n}`]}</Cell>
             </View>
           ))}
-          <Text style={s.legend}>{DEFECT_CODES.map(([code, name]) => `${code}-${name}`).join(",  ")}</Text>
+          <Text style={s.legend}>{(report.defectCodes || []).map(([code, name]) => `${code}-${name}`).join(",  ")}</Text>
         </View>
 
         <View style={s.footer} fixed>
