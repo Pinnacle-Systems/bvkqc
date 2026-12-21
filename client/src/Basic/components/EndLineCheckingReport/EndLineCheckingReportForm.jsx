@@ -34,7 +34,7 @@ import {
   totalsOf,
 } from "./options";
 import printReport from "./printReport";
-import DefectCodeInput from "./DefectCodeInput";
+import SuggestInput from "../../../ReusableComponents/SuggestInput";
 
 const TEXT_MAX = 191;
 const W = { hour: 64, defect: 52, prodOutput: 78, goodPcs: 72, defectPcs: 72, defectPercent: 76 };
@@ -434,8 +434,8 @@ export default function EndLineCheckingReportForm({ id = "", readOnly = false, o
                               className={`${numberInput} ${counted ? "!text-rose-700 font-semibold" : ""} ${codeMissingQty ? "!border-red-400" : ""}`}
                             />
                             {(!readOnly || has(cell.code)) && (
-                              <DefectCodeInput
-                                codes={defectCodes}
+                              <SuggestInput
+                                options={defectCodes}
                                 aria-label={`${d.name} code ${label}`}
                                 placeholder={readOnly ? "" : "code"}
                                 maxLength={CODE_MAX}

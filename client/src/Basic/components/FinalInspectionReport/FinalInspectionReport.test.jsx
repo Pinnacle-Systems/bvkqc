@@ -1,7 +1,7 @@
 import React from "react";
 import { Provider } from "react-redux";
 import { ToastContainer } from "react-toastify";
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import store from "../../../redux/store";
 import finalInspectionApi from "../../../redux/services/FinalInspectionReportService";
 import { ConfirmDialogHost } from "../../../ReusableComponents/ConfirmDialog";
@@ -11,6 +11,7 @@ import {
   PARTICULARS,
   acceptNumberOf,
   codeLetterOf,
+  CATEGORIES,
   parseCartonNumbers,
   pickCartons,
   samplingOf,
@@ -269,6 +270,17 @@ test("Add screen: inspector and today filled; sampling, totals and result follow
   expect(screen.getByPlaceholderText("Style Name").value).toBe("GRANDEUR POLO");
   expect(screen.getByLabelText("Total Pieces Checked").value).toBe("125");
   expect(screen.getByTestId("sampling-note").textContent).toContain("code letter K");
+
+  // Category: the compact list of categories, filtered as typed; any text can still be typed
+  fireEvent.click(screen.getByLabelText("Category"));
+  const categoryList = () => within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent);
+  expect(categoryList()).toEqual(CATEGORIES);
+  type("Category", "gi");
+  expect(categoryList()).toEqual(["GIRLS"]);
+  fireEvent.mouseDown(within(screen.getByRole("listbox")).getByRole("option", { name: "GIRLS" }));
+  expect(screen.getByLabelText("Category").value).toBe("GIRLS");
+  expect(screen.queryByRole("listbox")).toBeNull();
+
   fillDefects();
   expect(screen.getByLabelText("Defect type 1").value).toBe("OIL STAIN");
   expect(["critical", "major", "minor"].map((k) => screen.getByTestId(`observed-${k}`).textContent)).toEqual(["0", "2", "2"]);

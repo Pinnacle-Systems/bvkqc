@@ -1,14 +1,14 @@
 import React, { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
-import DefectCodeInput from "./DefectCodeInput";
+import SuggestInput from "./SuggestInput";
 
 const CODES = [["ST", "Skip Stitch"], ["BS", "Broken Stitch"], ["SV", "Shade Variation"], ["OL", "Oil Stain"]];
 
 function Harness({ initial = "", readOnly = false }) {
   const [value, setValue] = useState(initial);
   return (
-    <DefectCodeInput
-      codes={CODES}
+    <SuggestInput
+      options={CODES}
       aria-label="code"
       value={value}
       readOnly={readOnly}
@@ -74,4 +74,21 @@ test("closes on blur and never opens when read only", () => {
   fireEvent.click(box());
   fireEvent.keyDown(box(), { key: "ArrowDown" });
   expect(screen.queryByRole("listbox")).toBeNull();
+});
+
+test("plain values: one line each, filtered as typed", () => {
+  function Plain() {
+    const [value, setValue] = useState("");
+    return <SuggestInput options={["MENS", "LADIES", "BOYS"]} aria-label="category" value={value} onChange={setValue} />;
+  }
+  render(<Plain />);
+  const input = screen.getByLabelText("category");
+  fireEvent.click(input);
+  expect(options()).toEqual(["MENS", "LADIES", "BOYS"]);
+  fireEvent.change(input, { target: { value: "S" } });
+  expect(options()).toEqual(["MENS", "LADIES", "BOYS"].filter((c) => c.includes("S")));
+  fireEvent.change(input, { target: { value: "L" } });
+  expect(options()).toEqual(["LADIES"]);
+  fireEvent.mouseDown(screen.getByText("LADIES"));
+  expect(input.value).toBe("LADIES");
 });

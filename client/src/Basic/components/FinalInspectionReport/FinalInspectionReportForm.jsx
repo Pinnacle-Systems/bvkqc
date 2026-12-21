@@ -12,6 +12,7 @@ import { useGetStyleMasterQuery } from "../../../redux/uniformService/StyleMaste
 import { TextInput } from "../../../Inputs";
 import { StyleDropdown } from "../ReportMasterFields";
 import { confirmSave } from "../../../ReusableComponents/ConfirmDialog";
+import SuggestInput from "../../../ReusableComponents/SuggestInput";
 import Loader from "../Loader";
 import { HeaderCard, cellInput, gridLine, headCell } from "../InlineQualityReport/InlineQualityReportForm";
 import {
@@ -39,7 +40,6 @@ const COLOURS_MAX = 500;
 const CARTON_TEXT_MAX = 1000;
 const COMMENT_MAX = 5000;
 const DEFECT_LIST_ID = "final-inspection-defects";
-const CATEGORY_LIST_ID = "final-inspection-categories";
 const START_ROWS = 3;
 const MAX_DEFECT_ROWS = 50;
 const KINDS = [
@@ -473,21 +473,16 @@ export default function FinalInspectionReportForm({ id = "", readOnly = false, o
               <TextInput name="Style Name" value={header.styleName} setValue={setHeaderField("styleName")} readOnly={readOnly} />
               <div className="mb-3 w-full">
                 <Label>Category</Label>
-                <input
+                <SuggestInput
                   aria-label="Category"
-                  list={CATEGORY_LIST_ID}
+                  options={CATEGORIES}
                   maxLength={TEXT_MAX}
                   value={header.category}
                   readOnly={readOnly}
                   placeholder="Category"
-                  onChange={(e) => setHeaderField("category")(e.target.value.toUpperCase())}
+                  onChange={(category) => setHeaderField("category")(category.toUpperCase())}
                   className={fieldClass(readOnly)}
                 />
-                <datalist id={CATEGORY_LIST_ID}>
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
               </div>
               <TextInput name="Inspector" value={header.inspectorName} setValue={setInspector} required readOnly={readOnly} />
               <NumberField name="Order Qty" value={header.orderQty} onChange={setQty("orderQty")} required readOnly={readOnly} />
