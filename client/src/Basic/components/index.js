@@ -48,6 +48,7 @@ export { default as InlineQualityReport } from "./InlineQualityReport";
 export { default as CriticalCheckPointReport } from "./CriticalCheckPointReport";
 export { default as FirstOutputInspection } from "./FirstOutputInspection";
 export { default as MachineOilLeakage } from "./MachineOilLeakage";
+export { default as MachineOilLeakageSummary } from "./MachineOilLeakageSummary";
 export { default as GridTable } from "./GridTable";
 export { default as Role } from "./RoleMaster";
 export {default as Allocation} from "./Allocation";

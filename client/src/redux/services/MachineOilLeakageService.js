@@ -46,6 +46,18 @@ const machineOilLeakageApi = createApi({
       }),
       providesTags: ["MachineOilLeakage"],
     }),
+    // params: { companyId, fromDate: "YYYY-MM-DD", toDate: "YYYY-MM-DD" }
+    getOilLeakageReport: builder.query({
+      query: ({ params }) => ({
+        url: `${MACHINE_OIL_LEAKAGE_API}/report`,
+        method: "GET",
+        headers: {
+          "Content-type": "application/json; charset=UTF-8",
+        },
+        params,
+      }),
+      providesTags: ["MachineOilLeakage"],
+    }),
     // payload: { companyId, month, userId, items: [{ machineId, day, status }] }
     saveMonthlyOilLeakage: builder.mutation({
       query: (payload) => ({
@@ -66,6 +78,7 @@ export const {
   useSaveDailyOilLeakageMutation,
   useGetMonthlyOilLeakageQuery,
   useSaveMonthlyOilLeakageMutation,
+  useGetOilLeakageReportQuery,
 } = machineOilLeakageApi;
 
 export default machineOilLeakageApi;

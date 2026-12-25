@@ -5,6 +5,7 @@ import {
     saveDaily as _saveDaily,
     getMonthly as _getMonthly,
     saveMonthly as _saveMonthly,
+    getReport as _getReport,
 } from '../services/machineOilLeakage.service.js';
 
 // Every handler answers with HTTP 200 and { statusCode, data | message }, like the other screens.
@@ -33,5 +34,6 @@ const getDaily = handle(_getDaily, (req) => req);
 const saveDaily = handle(_saveDaily, (req) => req.body);
 const getMonthly = handle(_getMonthly, (req) => req);
 const saveMonthly = handle(_saveMonthly, (req) => req.body);
+const getReport = handle(_getReport, (req) => req);
 
-export { getDaily, saveDaily, getMonthly, saveMonthly }
+export { getDaily, saveDaily, getMonthly, saveMonthly, getReport }

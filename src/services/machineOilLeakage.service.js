@@ -5,6 +5,10 @@ const prisma = new PrismaClient()
 // Status codes QC can pick. Keep in step with STATUS_OPTIONS in the client page.
 const STATUSES = ["NO_LEAK", "LEAK", "UNDER_REPAIR", "NOT_RUNNING"];
 
+// Today and this many days before it can be entered or changed; older days are view only.
+// Keep in step with EDITABLE_PAST_DAYS in the client page.
+const EDITABLE_PAST_DAYS = 2;
+
 const fail = (message) => ({ statusCode: 1, message });
 
 const toInt = (value) => {
@@ -67,6 +71,11 @@ async function writeEntries(company, user, entries) {
     const today = todayReportDate();
     if (entries.some(({ reportDate }) => reportDate > today)) {
         return fail("Future dates cannot be entered");
+    }
+    const firstEditable = new Date(today);
+    firstEditable.setUTCDate(firstEditable.getUTCDate() - EDITABLE_PAST_DAYS);
+    if (entries.some(({ reportDate }) => reportDate < firstEditable)) {
+        return fail(`Only today and the past ${EDITABLE_PAST_DAYS} days can be edited`);
     }
 
     // Only this company's machines may be written.
@@ -214,9 +223,97 @@ async function saveMonthly(body) {
     return getMonthly({ query: { companyId: company, month, lineId: body.lineId } });
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_REPORT_DAYS = 366;
+
+// Summary report: one row per machine with its branch, line and the number of days it had each
+// status between two dates (inclusive). entries holds the marks behind the counts, oldest first.
+// Days after today are left out, so they are never counted as pending.
+async function getReport(req) {
+    const { companyId, fromDate, toDate } = req.query
+    const company = toInt(companyId);
+    const from = toReportDate(fromDate);
+    const requestedTo = toReportDate(toDate);
+    if (company === undefined) return fail("Company is required");
+    if (!from || !requestedTo) return fail("Valid from and to dates are required");
+    if (from > requestedTo) return fail("From date cannot be after To date");
+
+    const today = todayReportDate();
+    const to = requestedTo > today ? today : requestedTo;
+    const days = Math.max(0, Math.round((to - from) / DAY_MS) + 1);
+    if (days > MAX_REPORT_DAYS) return fail(`Select a period of ${MAX_REPORT_DAYS} days or less`);
+
+    const entries = await prisma.machineOilLeakage.findMany({
+        where: { companyId: company, reportDate: { gte: from, lte: to } },
+        select: { machineId: true, reportDate: true, status: true, User: { select: { username: true } } },
+        orderBy: { reportDate: "asc" },
+    });
+    const entriesByMachine = new Map();
+    for (const e of entries) {
+        if (!entriesByMachine.has(e.machineId)) entriesByMachine.set(e.machineId, []);
+        entriesByMachine.get(e.machineId).push({
+            date: e.reportDate.toISOString().slice(0, 10),
+            status: e.status,
+            by: e.User?.username ?? "",
+        });
+    }
+
+    const machines = await prisma.machineMaster.findMany({
+        where: {
+            companyId: company,
+            OR: [{ active: true }, { id: { in: [...entriesByMachine.keys()] } }],
+        },
+        select: {
+            id: true,
+            name: true,
+            code: true,
+            active: true,
+            Line: {
+                select: {
+                    id: true,
+                    lineName: true,
+                    lineNo: true,
+                    Branch: { select: { id: true, branchName: true } },
+                },
+            },
+        },
+        orderBy: [{ name: "asc" }, { code: "asc" }],
+    });
+
+    const rows = machines.map((m) => {
+        const marks = entriesByMachine.get(m.id) ?? [];
+        const count = (status) => marks.filter((e) => e.status === status).length;
+        const last = marks[marks.length - 1];
+        return {
+            machineId: m.id,
+            name: m.name,
+            code: m.code,
+            machineActive: m.active,
+            lineId: m.Line?.id ?? null,
+            lineName: m.Line?.lineName || m.Line?.lineNo || "",
+            branchId: m.Line?.Branch?.id ?? null,
+            branchName: m.Line?.Branch?.branchName ?? "",
+            checked: marks.length,
+            noLeak: count("NO_LEAK"),
+            leak: count("LEAK"),
+            underRepair: count("UNDER_REPAIR"),
+            notRunning: count("NOT_RUNNING"),
+            pending: Math.max(0, days - marks.length),
+            lastStatus: last?.status ?? "",
+            lastCheckedDate: last?.date ?? "",
+            lastCheckedBy: last?.by ?? "",
+            lastLeakDate: marks.filter((e) => e.status === "LEAK").pop()?.date ?? "",
+            entries: marks,
+        };
+    });
+
+    return { statusCode: 0, data: { fromDate, toDate: to.toISOString().slice(0, 10), days, rows } };
+}
+
 export {
     getDaily,
     saveDaily,
     getMonthly,
     saveMonthly,
+    getReport,
 }

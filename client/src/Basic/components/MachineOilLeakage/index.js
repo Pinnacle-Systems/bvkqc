@@ -7,23 +7,20 @@ import {
   useSaveMonthlyOilLeakageMutation,
 } from "../../../redux/services/MachineOilLeakageService";
 import { useGetLineMasterQuery } from "../../../redux/services/LineMasterService";
+import { useGetBranchByIdQuery } from "../../../redux/services/BranchMasterService";
 import Loader from "../Loader";
 import { confirmAction, confirmSave } from "../../../ReusableComponents/ConfirmDialog";
 import SearchableTableCellSelect from "../../../ReusableComponents/SearchableTableCellSelect";
 import { MachineMaster } from "..";
 import LineMaster from "../LineMaster";
 import { DropdownInputWithSearchNew } from "../../../Inputs";
+import { STATUS_BY_VALUE, STATUS_OPTIONS } from "./statusOptions";
 
-// Status codes are stored as-is; keep in step with STATUSES in machineOilLeakage.service.js.
-// mark/cell: what a day cell shows, like the marks on the paper Oil Maintenance Report.
-const STATUS_OPTIONS = [
-  { value: "NO_LEAK", label: "No Leak", mark: "✓", cell: "text-green-700 font-bold text-[14px]", chip: "bg-green-50 border-green-300 text-green-800", brush: "bg-green-600 border-green-600 text-white" },
-  { value: "LEAK", label: "Leak", mark: "L", cell: "bg-red-500 text-white font-bold", chip: "bg-red-50 border-red-300 text-red-800", brush: "bg-red-600 border-red-600 text-white" },
-  { value: "UNDER_REPAIR", label: "Under Repair", mark: "R", cell: "bg-amber-400 text-white font-bold", chip: "bg-amber-50 border-amber-300 text-amber-800", brush: "bg-amber-500 border-amber-500 text-white" },
-  { value: "NOT_RUNNING", label: "Not Running", mark: "NR", cell: "bg-gray-300 text-gray-700 text-[10px] font-semibold", chip: "bg-gray-50 border-gray-300 text-gray-700", brush: "bg-gray-500 border-gray-500 text-white" },
-];
-const STATUS_BY_VALUE = Object.fromEntries(STATUS_OPTIONS.map((s) => [s.value, s]));
 const ERASER = "";
+
+// Today and this many days before it can be edited; older days are view only.
+// Keep in step with EDITABLE_PAST_DAYS in machineOilLeakage.service.js.
+const EDITABLE_PAST_DAYS = 2;
 
 const WEEKDAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -47,7 +44,7 @@ const getGeometry = ({ isTouch, isNarrow, isSmall }) => ({
 // in this browser, so the sheet opens the same way next time.
 const RESIZABLE_COLUMNS = { name: [80, 480], code: [40, 240] };
 const COLUMN_WIDTHS_KEY = "machineOilLeakage.columnWidths";
-// Line picked on the sheet ("" = all lines), kept in this browser.
+// Line picked on the sheet, kept in this browser.
 const LINE_KEY = "machineOilLeakage.lineId";
 const loadLineId = () => {
   try {
@@ -151,13 +148,6 @@ const shiftMonth = (monthString, months) => {
   return toDateString(new Date(y, m - 1 + months, 1)).slice(0, 7);
 };
 
-const formatMonth = (monthString) => {
-  const [y, m] = monthString.split("-").map(Number);
-  return new Date(y, m - 1, 1)
-    .toLocaleDateString("en-GB", { month: "short", year: "numeric" })
-    .toUpperCase();
-};
-
 const cellKey = (machineId, day) => `${machineId}-${day}`;
 
 const daysInMonthOf = (monthString) => {
@@ -169,6 +159,9 @@ export default function MachineOilLeakage() {
   const todayString = toDateString(new Date());
   const currentMonth = todayString.slice(0, 7);
   const todayDay = Number(todayString.slice(8, 10));
+  const firstEditableDate = toDateString(
+    new Date(new Date().setDate(new Date().getDate() - EDITABLE_PAST_DAYS))
+  );
 
   const [month, setMonth] = useState(currentMonth);
   const [changes, setChanges] = useState({});
@@ -203,36 +196,42 @@ export default function MachineOilLeakage() {
     sessionStorage.getItem("sessionId") + "userId"
   );
 
-  // Line whose machines the sheet shows ("" = all lines).
+  // Line whose machines the sheet shows ("" only until the lines have loaded, or if there are none).
   const [lineId, setLineId] = useState(loadLineId);
   // Lines are stored against the branch id (see Line Master).
   const lineCompanyId = secureLocalStorage.getItem(
     sessionStorage.getItem("sessionId") + "currentBranchId"
   );
-  const { data: lineData, isSuccess: linesLoaded } = useGetLineMasterQuery({
+  const { data: branchData } = useGetBranchByIdQuery(lineCompanyId, { skip: !lineCompanyId });
+  const branchName = branchData?.data?.branchName;
+  const {
+    data: lineData,
+    isSuccess: linesLoaded,
+    isFetching: linesFetching,
+  } = useGetLineMasterQuery({
     params: { companyId: lineCompanyId },
     searchParams: "",
   });
-  // "All Lines", then active lines (plus the chosen one even if it was made inactive).
+  // Active lines (plus the chosen one even if it was made inactive).
   const lineOptions = useMemo(
-    () => [
-      { value: "", show: "All Lines" },
-      ...(lineData?.data || [])
+    () =>
+      (lineData?.data || [])
         .filter((line) => line.active || String(line.id) === String(lineId))
         .map((line) => ({
           value: String(line.id),
           show: `${line.lineName || line.lineNo}${line.active ? "" : " - Inactive"}`,
         })),
-    ],
     [lineData, lineId]
   );
 
-  // A remembered line that no longer exists falls back to all lines.
+  // No line picked yet, or a remembered line that no longer exists: use the first line.
+  // Waits for a refetch in progress, so a line just added here is not mistaken for a missing one.
   useEffect(() => {
-    if (linesLoaded && lineId && !(lineData?.data || []).some((l) => String(l.id) === String(lineId))) {
-      setLineId("");
+    if (!linesLoaded || linesFetching) return;
+    if (!lineOptions.some((option) => option.value === String(lineId))) {
+      setLineId(lineOptions[0]?.value ?? "");
     }
-  }, [linesLoaded, lineData, lineId]);
+  }, [linesLoaded, linesFetching, lineOptions, lineId]);
 
   useEffect(() => {
     try {
@@ -243,8 +242,8 @@ export default function MachineOilLeakage() {
   }, [lineId]);
 
   const { data: monthlyData, isLoading, isFetching } = useGetMonthlyOilLeakageQuery(
-    { params: { companyId, month, lineId: lineId || undefined } },
-    { skip: !companyId || !month, refetchOnMountOrArgChange: true }
+    { params: { companyId, month, lineId } },
+    { skip: !companyId || !month || !lineId, refetchOnMountOrArgChange: true }
   );
   const [saveMonthly, { isLoading: isSaving }] = useSaveMonthlyOilLeakageMutation();
 
@@ -314,9 +313,10 @@ export default function MachineOilLeakage() {
         isSunday: weekday === 0,
         isFuture: month > currentMonth || (month === currentMonth && day > todayDay),
         isToday: month === currentMonth && day === todayDay,
+        isLocked: `${month}-${String(day).padStart(2, "0")}` < firstEditableDate,
       };
     });
-  }, [month, daysInMonth, currentMonth, todayDay]);
+  }, [month, daysInMonth, currentMonth, todayDay, firstEditableDate]);
 
   const savedStatus = (row, day) => row.days?.[day]?.status ?? "";
   const currentStatus = (row, day) => {
@@ -429,20 +429,18 @@ export default function MachineOilLeakage() {
     setMonth(newMonth);
   };
 
-  const changeLine = (newLineId) => {
-    if (String(newLineId) === String(lineId)) return;
+  const changeLine = async (newLineId) => {
+    if (!newLineId || String(newLineId) === String(lineId)) return;
     if (
       unsavedCount > 0 &&
-      !confirmAction({ type: "warning", message: `${unsavedCount} unsaved change(s) will be lost. Continue?`, confirmText: "Yes, Continue" })
+      !await confirmAction({ type: "warning", message: `${unsavedCount} unsaved change(s) will be lost. Continue?`, confirmText: "Yes, Continue" })
     ) {
       return;
     }
     setChanges({});
     setSlots(emptySlots());
-    // setMonth(newMonth);
+    setLineId(String(newLineId));
   };
-
-
 
   const hasSavedEntries = (row) => Object.keys(row?.days || {}).length > 0;
   const unsavedKeysOf = (machineId) =>
@@ -516,6 +514,8 @@ export default function MachineOilLeakage() {
     }
   };
 
+  const lockedNote = `Only today and the past ${EDITABLE_PAST_DAYS} days can be edited`;
+
   const cellTitle = (row, day, status) => {
     const label = STATUS_BY_VALUE[status]?.label ?? "Pending to check";
     const saved = row.days?.[day];
@@ -527,8 +527,9 @@ export default function MachineOilLeakage() {
   };
 
   // Controls stay finger-sized on touch screens but compact everywhere.
-  const ctl = isTouch ? "h-9 text-[13px]" : "h-8 text-[13px]";
-  const navBtn = `${isTouch ? "w-9 h-9" : "w-8 h-8"} flex items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed`;
+  const ctl = isTouch ? "h-9 text-[12px]" : "h-7 text-[12px]";
+  const navBtn = `${isTouch ? "w-9 h-9" : "w-7 h-7"} flex items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed`;
+  const fieldLabel = "block mb-0.5 text-[11px] leading-3 font-semibold text-gray-700";
   const gridLine = "border-r border-b border-sky-300";
   const headCell = `${gridLine} bg-sky-50 text-sky-900 font-semibold text-[11px] text-center`;
   const stickyLeft = (left) => ({ position: "sticky", left, zIndex: 2 });
@@ -537,20 +538,18 @@ export default function MachineOilLeakage() {
 
   return (
     <div onKeyDown={handleKeyDown} className="px-1">
-      {/* One toolbar: title, month, marks, save. On a tablet in portrait it wraps onto two
-          lines; on a PC or tablet in landscape it is a single line. */}
-      <div className="w-full flex flex-wrap items-center gap-x-3 gap-y-1.5 my-1.5 bg-white px-2 py-1.5 rounded">
-        <div className="flex items-baseline gap-2 min-w-0">
-          <h1 className="text-[15px] font-bold text-gray-800 whitespace-nowrap">
+      {/* One toolbar: title, month, branch, line, marks, save. Always a single line on a PC or tablet in
+          landscape (a long title or branch name is cut short); smaller screens wrap.
+          Controls line up at the bottom, as Branch and Line have a label above. */}
+      <div className="w-full flex flex-wrap lg:flex-nowrap items-end gap-x-2 gap-y-1.5 my-1.5 bg-white px-2 py-1.5 rounded">
+        <div className="min-w-0 pb-1">
+          <h1 className="text-[14px] font-bold text-gray-800 truncate">
             {isSmall ? "Oil Maintenance" : "Oil Maintenance Report"}
           </h1>
-          {!isNarrow && (
-            <span className="text-[12px] text-gray-500 whitespace-nowrap">{formatMonth(month)}</span>
-          )}
         </div>
 
         {/* Month */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5 shrink-0">
           <button className={navBtn} title="Previous month" onClick={() => changeMonth(shiftMonth(month, -1))}>
             <ChevronLeft size={iconSize} />
           </button>
@@ -559,7 +558,7 @@ export default function MachineOilLeakage() {
             value={month}
             max={currentMonth}
             onChange={(e) => changeMonth(e.target.value)}
-            className={`${ctl} ${isSmall ? "w-[150px]" : "w-[150px]"} px-1.5 border border-gray-300 rounded focus:outline-none focus:border-blue-500`}
+            className={`${ctl} w-[136px] px-1 border border-gray-300 rounded focus:outline-none focus:border-blue-500`}
           />
           <button
             className={navBtn}
@@ -569,42 +568,50 @@ export default function MachineOilLeakage() {
           >
             <ChevronRight size={iconSize} />
           </button>
-          {!isNarrow && month !== currentMonth && (
-            <button
-              onClick={() => changeMonth(currentMonth)}
-              className={`${ctl} px-2 border border-gray-300 text-gray-700 rounded bg-white hover:bg-gray-100 whitespace-nowrap`}
-            >
-              This Month
-            </button>
-          )}
+        </div>
+
+        {/* Branch the user is logged in to; view only. */}
+        <div className={`${isSmall ? "w-[140px]" : "w-[150px]"} min-w-[80px]`}>
+          <label htmlFor="oil-branch" className={fieldLabel}>Branch</label>
+          <input
+            id="oil-branch"
+            type="text"
+            value={branchName ?? ""}
+            title={branchName}
+            readOnly
+            className={`${ctl} block w-full px-2 border border-gray-300 rounded bg-gray-100 text-gray-700 truncate cursor-default focus:outline-none`}
+          />
         </div>
 
         {/* Line: the sheet shows only that line's machines. Search, or add a new line. */}
-        <DropdownInputWithSearchNew
-          options={lineOptions}
-          value={lineId}
-          setValue={(nextLineId) => changeLine(String(nextLineId ?? ""))}
-          placeholder="Search line"
-          containerClassName=""
-          width={isSmall ? "w-[140px]" : "w-[190px]"}
-          className={`${ctl} rounded`}
-          childComponent={LineMaster}
-          addNewLabel="+ Add New Line"
-        />
+        <div className="shrink-0">
+          <span className={fieldLabel}>Line</span>
+          <DropdownInputWithSearchNew
+            options={lineOptions}
+            value={lineId}
+            setValue={(nextLineId) => changeLine(String(nextLineId ?? ""))}
+            placeholder="Search line"
+            containerClassName=""
+            width={isSmall ? "w-[140px]" : "w-[160px]"}
+            className={`${ctl} block rounded`}
+            childComponent={LineMaster}
+            addNewLabel="+ Add New Line"
+          />
+        </div>
 
         {/* Marks: a segmented picker that is also the legend; the badge is this month's count. */}
-        <div className="flex items-center rounded border border-gray-300 overflow-hidden">
+        <div className="flex items-center shrink-0 rounded border border-gray-300 overflow-hidden">
           {STATUS_OPTIONS.map((option) => (
             <button
               key={option.value}
               type="button"
               onClick={() => setBrush(option.value)}
               title={option.label}
-              className={`${ctl} flex items-center gap-1 px-2 border-r border-gray-300 ${brush === option.value ? option.brush : `bg-white text-gray-700 ${hover("hover:bg-gray-50")}`
+              className={`${ctl} flex items-center gap-1 px-1.5 border-r border-gray-300 ${brush === option.value ? option.brush : `bg-white text-gray-700 ${hover("hover:bg-gray-50")}`
                 }`}
             >
-              <span className="font-bold min-w-[14px] text-center">{option.mark}</span>
-              {!isSmall && <span className="whitespace-nowrap text-[12px]">{option.label}</span>}
+              <span className="font-bold text-[12px] min-w-[12px] text-center">{option.mark}</span>
+              {!isSmall && <span className="whitespace-nowrap text-[11px] lg:hidden xl:inline">{option.label}</span>}
               <span
                 className={`text-[10px] leading-4 px-1 rounded-full ${brush === option.value ? "bg-white/25" : "bg-gray-100 text-gray-600"
                   }`}
@@ -617,18 +624,18 @@ export default function MachineOilLeakage() {
             type="button"
             onClick={() => setBrush(ERASER)}
             title="Clear: tap or click a cell to empty it"
-            className={`${ctl} flex items-center gap-1 px-2 ${brush === ERASER ? "bg-gray-700 text-white" : `bg-white text-gray-700 ${hover("hover:bg-gray-50")}`
+            className={`${ctl} flex items-center gap-1 px-1.5 ${brush === ERASER ? "bg-gray-700 text-white" : `bg-white text-gray-700 ${hover("hover:bg-gray-50")}`
               }`}
           >
             <Eraser size={isTouch ? 15 : 14} />
-            {!isSmall && <span className="text-[12px]">Clear</span>}
+            {!isSmall && <span className="text-[11px] lg:hidden xl:inline">Clear</span>}
           </button>
         </div>
 
         {/* Save */}
-        <div className="flex items-center gap-1.5 ml-auto">
-          <span className="text-[12px] text-gray-600 whitespace-nowrap mr-1">
-            Pending to check <span className="font-bold">{counts.pending}</span>
+        <div className="flex items-center gap-1 ml-auto shrink-0">
+          <span className="text-[11px] text-gray-600 whitespace-nowrap mr-1" title="Pending to check">
+            Pending <span className="font-bold">{counts.pending}</span>
           </span>
           {unsavedCount > 0 && (
             <button
@@ -642,7 +649,7 @@ export default function MachineOilLeakage() {
           <button
             onClick={saveData}
             disabled={isSaving || unsavedCount === 0}
-            className={`${ctl} px-4 border border-indigo-600 rounded bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap`}
+            className={`${ctl} px-3 border border-indigo-600 rounded bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap`}
           >
             {isSaving ? "Saving..." : `Save${unsavedCount > 0 ? ` (${unsavedCount})` : ""}`}
           </button>
@@ -684,7 +691,7 @@ export default function MachineOilLeakage() {
                     S.No
                   </th>
                   <th className={`${headCell} px-1 py-0.5`} style={{ ...stickyLeft(geo.sno), zIndex: 3 }}>
-                    Machine Name
+                    Machine Name / Type
                     <ColumnResizer
                       width={geo.name}
                       limits={RESIZABLE_COLUMNS.name}
@@ -701,12 +708,12 @@ export default function MachineOilLeakage() {
                       onReset={() => resetColumn("code")}
                     />
                   </th>
-                  {days.map(({ day, weekdayLetter, isSunday, isFuture, isToday }) => (
+                  {days.map(({ day, weekdayLetter, isSunday, isFuture, isToday, isLocked }) => (
                     <th
                       key={day}
-                      onClick={() => !isFuture && fillDay(day)}
-                      title={isFuture ? undefined : `Mark all unchecked machines for day ${day}`}
-                      className={`${headCell} py-0.5 ${isFuture ? "text-gray-400 cursor-not-allowed" : `cursor-pointer ${hover("hover:bg-sky-200")}`
+                      onClick={() => !isFuture && !isLocked && fillDay(day)}
+                      title={isFuture ? undefined : isLocked ? lockedNote : `Mark all unchecked machines for day ${day}`}
+                      className={`${headCell} py-0.5 ${isFuture ? "text-gray-400 cursor-not-allowed" : isLocked ? "cursor-not-allowed" : `cursor-pointer ${hover("hover:bg-sky-200")}`
                         } ${isSunday ? "bg-rose-50" : ""} ${isToday ? "bg-sky-200" : ""}`}
                     >
                       <div className="text-[12px] leading-4">{day}</div>
@@ -728,7 +735,7 @@ export default function MachineOilLeakage() {
                   const fixedCell = `${gridLine} bg-white ${hover("group-hover:bg-sky-50")}`;
 
                   let leakCount = 0;
-                  const dayCells = days.map(({ day, isSunday, isFuture }) => {
+                  const dayCells = days.map(({ day, isSunday, isFuture, isLocked }) => {
                     if (!row || isFuture) {
                       return (
                         <td
@@ -742,6 +749,18 @@ export default function MachineOilLeakage() {
                     const option = STATUS_BY_VALUE[status];
                     const isChanged = cellKey(row.machineId, day) in changes;
                     if (status === "LEAK") leakCount += 1;
+                    if (isLocked) {
+                      return (
+                        <td
+                          key={day}
+                          title={isTouch ? undefined : `${cellTitle(row, day, status)}. ${lockedNote}`}
+                          className={`${gridLine} ${geo.rowHeight} p-0 text-center cursor-not-allowed ${option ? option.cell : isSunday ? "bg-rose-50/60" : "bg-gray-50"
+                            }`}
+                        >
+                          {option?.mark}
+                        </td>
+                      );
+                    }
                     return (
                       <td
                         key={day}

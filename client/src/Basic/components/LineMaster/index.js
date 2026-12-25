@@ -11,7 +11,7 @@ import {
 } from "../../../redux/services/LineMasterService";
 import { useGetBranchQuery } from "../../../redux/services/BranchMasterService";
 import { useGetEmployeeQuery } from "../../../redux/services/EmployeeMasterService";
-import { DropdownInput, TextInput, ToggleButton } from "../../../Inputs";
+import { DropdownInputWithSearchNew, TextInput, ToggleButton } from "../../../Inputs";
 import { statusDropdown } from "../../../Utils/DropdownData";
 import CompactMasterTable from "../CompactMaster/CompactMasterTable";
 import CompactMasterFormModal from "../CompactMaster/CompactMasterFormModal";
@@ -20,7 +20,6 @@ const TABLE_COLUMNS = [
   { key: "sno", header: "S.No", width: 70, type: "sno" },
   { key: "lineNo", header: "Line No", width: 130, type: "text", searchable: true },
   { key: "code", header: "Code", width: 120, type: "text", searchable: true },
-  { key: "lineName", header: "Line Name", width: 230, type: "text", searchable: true },
   { key: "active", header: "Status", width: 97, type: "status" },
 ];
 
@@ -41,7 +40,6 @@ export default function LineMaster({ onSuccess, onClose, editId, deleteId, delet
   const [id, setId] = useState(editId || deleteId || "");
   const [lineNo, setLineNo] = useState("");
   const [code, setCode] = useState("");
-  const [lineName, setLineName] = useState("");
   const [empId, setEmpId] = useState("");
   const [branchId, setBranchId] = useState("");
   const [active, setActive] = useState(true);
@@ -93,7 +91,6 @@ export default function LineMaster({ onSuccess, onClose, editId, deleteId, delet
   const syncFormWithDb = useCallback((data) => {
     setLineNo(data?.lineNo || "");
     setCode(data?.code || "");
-    setLineName(data?.lineName || "");
     setEmpId(data?.empId || "");
     setBranchId(data?.branchId || "");
     setActive(data ? Boolean(data.active) : true);
@@ -159,10 +156,16 @@ export default function LineMaster({ onSuccess, onClose, editId, deleteId, delet
   };
 
   const saveData = (nextProcess) => {
+    const newLineNo = lineNo.trim().toUpperCase();
+    // Line Name is no longer entered, but Allocation, AQL and other screens still show lines by
+    // it, so it is kept the same as the Line No. A line given its own name earlier keeps it.
+    const saved = id ? singleData?.data : undefined;
+    const hasOwnName = Boolean(saved?.lineName) && saved.lineName !== saved.lineNo;
+
     const finalData = {
-      lineNo: lineNo.trim().toUpperCase(),
+      lineNo: newLineNo,
       code: code.trim().toUpperCase(),
-      lineName: lineName.trim().toUpperCase(),
+      lineName: hasOwnName ? saved.lineName : newLineNo,
       empId,
       branchId,
       active,
@@ -170,7 +173,7 @@ export default function LineMaster({ onSuccess, onClose, editId, deleteId, delet
       id,
     };
 
-    if (!finalData.lineNo || !finalData.code || !finalData.lineName) {
+    if (!finalData.lineNo || !finalData.code) {
       showError("Please fill all required fields...!");
       return;
     }
@@ -238,24 +241,25 @@ export default function LineMaster({ onSuccess, onClose, editId, deleteId, delet
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5">
         <TextInput name="Line No" value={lineNo} setValue={setLineNo} required readOnly={readOnly} />
         <TextInput name="Code" value={code} setValue={setCode} required readOnly={readOnly} />
-        <TextInput name="Line Name" value={lineName} setValue={setLineName} required readOnly={readOnly} />
-        <DropdownInput
+        <DropdownInputWithSearchNew
           name="Line Incharge"
           options={employeeOptions}
           value={empId}
           setValue={setEmpId}
           readOnly={readOnly}
           disabled={employeesLoading}
-          clear
+          placeholder="Search or select incharge"
+          clearable
         />
-        <DropdownInput
+        <DropdownInputWithSearchNew
           name="Branch"
           options={branchOptions}
           value={branchId}
           setValue={setBranchId}
           readOnly={readOnly}
           disabled={branchesLoading}
-          clear
+          placeholder="Search or select branch"
+          clearable
         />
         <div>
           <label className="block text-xs mb-1.5">
@@ -278,7 +282,7 @@ export default function LineMaster({ onSuccess, onClose, editId, deleteId, delet
   if (deleteId) {
     const machineCount = singleData?.data?.machineCount ?? 0;
     const isLoadingRecord = isSingleFetching || isSingleLoading;
-    const label = deleteLabel || singleData?.data?.lineName || "this line";
+    const label = deleteLabel || singleData?.data?.lineNo || "this line";
 
     const handleConfirmDelete = async () => {
       try {

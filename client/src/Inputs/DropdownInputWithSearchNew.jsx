@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import Modal from "../UiComponents/Modal";
 
 const normalize = (value) => String(value ?? "").toLowerCase().trim();
@@ -26,6 +26,8 @@ export default function DropdownInputWithSearchNew({
   readOnly = false,
   disabled = false,
   placeholder,
+  // Shows an x that empties an optional field.
+  clearable = false,
   width = "full",
   // Classes for the outer wrapper (spacing); the default suits a form, "" suits a toolbar.
   containerClassName = "mb-3",
@@ -46,6 +48,7 @@ export default function DropdownInputWithSearchNew({
   const [showAddNew, setShowAddNew] = useState(false);
 
   const isDisabled = readOnly || disabled;
+  const canClear = clearable && !isDisabled && value !== "" && value !== null && value !== undefined;
   const canAddNew = Boolean(childComponent) && !isDisabled;
 
   const selected = useMemo(
@@ -183,7 +186,7 @@ export default function DropdownInputWithSearchNew({
             setSearch(event.target.value);
           }}
           onKeyDown={handleKeyDown}
-          className={`w-full pl-3 pr-7 py-1.5 text-xs border border-gray-300 rounded-lg
+          className={`w-full pl-3 ${canClear ? "pr-12" : "pr-7"} py-1.5 text-xs border border-gray-300 rounded-lg
             focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500
             transition-all duration-150 shadow-sm
             ${isDisabled
@@ -191,6 +194,18 @@ export default function DropdownInputWithSearchNew({
               : "bg-white hover:border-gray-400 cursor-pointer"}
             ${className}`}
         />
+        {canClear && (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Clear ${name || "selection"}`}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => choose("")}
+            className="absolute right-6 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-red-600"
+          >
+            <X size={13} />
+          </button>
+        )}
         <ChevronDown
           size={14}
           className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500"

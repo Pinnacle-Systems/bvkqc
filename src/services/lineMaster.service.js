@@ -139,6 +139,12 @@ async function create(body) {
 }
 
 
+// "" (cleared on the form) removes the saved link; a missing value leaves it as it is.
+const optionalLink = (value, savedId) => {
+  if (value) return { connect: { id: parseInt(value) } };
+  return value === "" && savedId ? { disconnect: true } : undefined;
+};
+
 async function update(id, body) {
   const {
     lineNo,
@@ -172,9 +178,9 @@ async function update(id, body) {
       helperQty,
       OperationQty: operatorQty,
       active,
-      Branch: branchId ? { connect: { id: parseInt(branchId) } } : undefined,
+      Branch: optionalLink(branchId, dataFound.branchId),
       Company: companyId ? { connect: { id: parseInt(companyId) } } : undefined,
-      Employee: empId ? { connect: { id: parseInt(empId) } } : undefined,
+      Employee: optionalLink(empId, dataFound.empId),
     },
   });
 
