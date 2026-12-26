@@ -148,7 +148,6 @@ export default function LineMaster() {
     if (!id) {
       resetForm();
     } else {
-      setReadOnly(true);
       // setBranchId(data?.branchId ? data?.branchId  : "" )
       setEmployeeCategoryId(data?.empId || "");
       setSelectedLineList(data ? data?.InchargeLineListMaster.map((line) => { return { value: line.lineMasterId, label: line?.LineMaster?.lineName } }) : [])
@@ -179,6 +178,7 @@ export default function LineMaster() {
     console.log("hiotSave Dat")
     try {
       const result = await callback(data).unwrap();
+      setReadOnly(true); // the saved record stays open: lock it, so the next one is not typed over it
       setId(result.data.id);
       refetch()
       toast.success(successMessage);

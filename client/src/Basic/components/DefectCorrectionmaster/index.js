@@ -129,7 +129,6 @@ export default function Form() {
       setDefect("");
     } else {
       // When ID exists, it's an existing record
-      setReadOnly(true); // Start in read-only mode for existing records
       setName(data?.name || "");
       setActive(data?.active ?? false);
       setDefect(data?.defectId || "");

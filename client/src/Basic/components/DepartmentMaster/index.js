@@ -60,7 +60,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
         setCode("");
         setActive(true);
       } else {
-        setReadOnly(true);
         setName(data?.name || "");
         setCode(data?.code || "");
         setActive(data?.active ?? true);

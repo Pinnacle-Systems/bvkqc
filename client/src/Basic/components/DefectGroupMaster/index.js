@@ -122,7 +122,6 @@ export default function DefectGroupMaster({ startNew = false, onClose = null, on
         setActive(true);
         childRecord.current = 0;
       } else {
-        setReadOnly(true);
         setName(data?.name || "");
         setCode(data?.code || "");
         setActive(data?.active ?? true);

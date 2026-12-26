@@ -25,6 +25,8 @@ import EmployeeMaster from "../EmployeeMaster";
 import ProcessMaster from "../ProcessMaster";
 import DefectReasonsModal from "./DefectReasonsModal";
 import DefectMaster from "../DefectMaster";
+import CellSelect from "./CellSelect";
+import TimeInput12h from "./TimeInput12h";
 
 // Master data that decides which defects / employees each column offers. The names are matched
 // case-insensitively against Defect Group and Employee Category names (ids differ per database).
@@ -45,13 +47,31 @@ export const TIME_SLOTS = [
   { slot: 8, label: "4:45 - 5:30" },
 ];
 
+// Fixed choices of the SPI / needle columns. Needle types are stored in capitals, like the older typed ones.
+const sameLabel = (values) => values.map((value) => ({ value, show: value }));
+const SPI_OPTIONS = sameLabel(["10", "11", "12", "13", "14"]);
+const NEEDLE_SIZE_OPTIONS = sameLabel(["7", "8", "9", "10", "11", "12"]);
+const NEEDLE_TYPE_OPTIONS = ["O/L", "S/N", "F/L", "F/S", "Button Hole", "Button", "Bartack", "M/N Chain Stitch"]
+  .map((show) => ({ value: show.toUpperCase(), show }));
+
+// Largest number an hourly cell takes. Keep in step with MAX_SLOT_COUNT in inlineQualityReport.service.js.
+const MAX_SLOT_VALUE = 7;
+// Hourly cell colour: empty or 0 green, 1 - 2 yellow, more than 2 red.
+const slotTone = (value) => {
+  const count = Number(value) || 0;
+  if (count === 0) return "bg-green-200 border-green-400 text-green-900";
+  if (count <= 2) return "bg-yellow-300 border-yellow-500 text-yellow-900";
+  return "bg-red-500 border-red-600 text-white font-semibold";
+};
+
 // Blank machine rows the sheet starts with, like the printed form; more can be added.
 const DEFAULT_ROWS = 10;
 
-const W = { sno: 44, machine: 170, operator: 170, operation: 170, spi: 64, needleType: 96, needleSize: 84, needleTime: 112, slot: 75, fault: 130, cap: 160, action: 40 };
-const TABLE_WIDTH =
+const W = { sno: 44, machine: 170, operator: 170, operation: 170, spi: 84, needleType: 140, needleSize: 84, needleTime: 190, slot: 75, fault: 130, cap: 160, action: 40 };
+// Without the Fault column, whose width follows its longest text.
+const FIXED_WIDTH =
   W.sno + W.machine + W.operator + W.operation + W.spi + W.needleType + W.needleSize + W.needleTime +
-  W.slot * TIME_SLOTS.length + W.fault + W.cap + W.action;
+  W.slot * TIME_SLOTS.length + W.cap + W.action;
 
 export const norm = (value) => String(value ?? "").trim().toUpperCase();
 
@@ -113,6 +133,7 @@ export const buildOptions = (items, { qualifies, chosen, valueOf, labelOf, activ
 export const cellInput =
   "w-full h-6 px-1 text-[11px] border border-gray-200 rounded bg-white focus:outline-none focus:border-blue-500 read-only:bg-gray-50 read-only:text-gray-600";
 export const cellSelect = "!py-0.5 !text-[11px] !rounded !shadow-none !px-1.5";
+const slotInput = "w-full h-6 px-1 text-[11px] border rounded focus:outline-none focus:border-blue-500";
 export const gridLine = "border-r border-b border-sky-300";
 export const headCell = `${gridLine} bg-sky-50 text-sky-900 font-semibold text-[11px] text-center px-1 py-1`;
 
@@ -287,13 +308,29 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
     [defectData, chosen.cap]
   );
 
+  // Fault: the codes of every defect behind the row's hourly numbers, without repeats, like SB/DS/OL
+  // (the name for a defect without a code). A row with no hourly defects keeps the fault it was saved with.
+  const defectLabels = useMemo(
+    () => new Map((defectData?.data || []).map((d) => [String(d.id), String(d.code || d.name || "").trim()])),
+    [defectData]
+  );
+  const faultOf = (row) => {
+    const labels = TIME_SLOTS.flatMap(({ slot }) => row.slotDefects[slot] || [])
+      .map((reason) => defectLabels.get(String(reason.defectId)))
+      .filter(Boolean);
+    return labels.length ? [...new Set(labels)].join("/") : row.fault;
+  };
+  // Wide enough for the longest fault, so none is cut off.
+  const faultWidth = Math.max(W.fault, ...rows.map((row) => Math.ceil(faultOf(row).length * 8.5) + 20));
+  const tableWidth = FIXED_WIDTH + faultWidth;
+
   // ---------- row edits ----------
   const setHeaderField = (field) => (value) => setHeader((prev) => ({ ...prev, [field]: value }));
   const setRowField = (index, field, value) =>
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
-  // Time-slot cells take whole numbers only; anything else typed or pasted is ignored.
+  // Time-slot cells take one digit from 0 to MAX_SLOT_VALUE; anything else typed or pasted is ignored.
   const setRowSlot = (index, slot, value) => {
-    if (!/^\d*$/.test(value)) return;
+    if (!/^\d?$/.test(value) || Number(value) > MAX_SLOT_VALUE) return;
     setRows((prev) =>
       prev.map((row, i) => {
         if (i !== index) return row;
@@ -355,6 +392,11 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
       for (const { slot, label } of TIME_SLOTS) {
         const quantity = Number(row.slots[slot]) || 0;
         if (quantity <= 0) continue;
+        // Only reports saved before the limit can still hold a larger number.
+        if (quantity > MAX_SLOT_VALUE) {
+          showError(`Row ${index + 1}, ${label}: the hourly entry must be from 0 to ${MAX_SLOT_VALUE}`);
+          return;
+        }
         const reasons = row.slotDefects[slot];
         // A quantity in an hourly cell makes its defect reasons mandatory (the red info icon).
         if (!reasons?.length) {
@@ -390,7 +432,7 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
         needleType: row.needleType,
         needleSize: row.needleSize,
         needleChangeTime: row.needleChangeTime,
-        fault: row.fault,
+        fault: faultOf(row),
         capDefectId: row.capDefectId || null,
         slots: Object.fromEntries(
           Object.entries(row.slots).filter(([, value]) => value !== "").map(([slot, value]) => [slot, Number(value)])
@@ -480,7 +522,7 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
           <div className="overflow-x-auto">
           <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] md:grid-cols-[repeat(4,minmax(0,1fr))] lg:grid-cols-[repeat(7,minmax(0,1fr))] gap-x-2 sm:gap-x-3 lg:gap-x-2 min-w-[320px] [&>div]:min-w-0 [&>div]:mb-2">
             <StyleDropdown name="Style" value={header.style} setValue={setHeaderField("style")} required readOnly={readOnly} />
-            <TextInput name="IO No" value={header.ioNo} setValue={setHeaderField("ioNo")} readOnly={readOnly} />
+            <TextInput name="PO No" value={header.ioNo} setValue={setHeaderField("ioNo")} readOnly={readOnly} />
             <ColourDropdown name="Colour" value={header.colour} setValue={setHeaderField("colour")} readOnly={readOnly} />
             <DateField value={header.reportDate} setValue={setHeaderField("reportDate")} readOnly={readOnly} />
             <SearchableDropdown
@@ -506,7 +548,7 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
         <div className="flex-1 overflow-auto custom-scrollbar">
           <table
             className="table-fixed text-[12px]"
-            style={{ borderCollapse: "separate", borderSpacing: 0, width: TABLE_WIDTH, minWidth: TABLE_WIDTH }}
+            style={{ borderCollapse: "separate", borderSpacing: 0, width: tableWidth, minWidth: tableWidth }}
           >
             <colgroup>
               <col style={{ width: W.sno }} />
@@ -520,7 +562,7 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
               {TIME_SLOTS.map(({ slot }) => (
                 <col key={slot} style={{ width: W.slot }} />
               ))}
-              <col style={{ width: W.fault }} />
+              <col style={{ width: faultWidth }} />
               <col style={{ width: W.cap }} />
               <col style={{ width: W.action }} />
             </colgroup>
@@ -600,39 +642,38 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
                     </div>
                   </td>
                   <td className={`${gridLine} px-0.5`}>
-                    <input
-                      aria-label={`SPI row ${index + 1}`}
+                    <CellSelect
+                      label={`SPI row ${index + 1}`}
                       value={row.spi}
+                      options={SPI_OPTIONS}
                       readOnly={readOnly}
-                      onChange={(e) => setRowField(index, "spi", e.target.value)}
-                      className={cellInput}
+                      onChange={(v) => setRowField(index, "spi", v)}
                     />
                   </td>
                   <td className={`${gridLine} px-0.5`}>
-                    <input
-                      aria-label={`Needle type row ${index + 1}`}
+                    <CellSelect
+                      label={`Needle type row ${index + 1}`}
                       value={row.needleType}
+                      options={NEEDLE_TYPE_OPTIONS}
                       readOnly={readOnly}
-                      onChange={(e) => setRowField(index, "needleType", e.target.value.toUpperCase())}
-                      className={cellInput}
+                      onChange={(v) => setRowField(index, "needleType", v)}
                     />
                   </td>
                   <td className={`${gridLine} px-0.5`}>
-                    <input
-                      aria-label={`Needle size row ${index + 1}`}
+                    <CellSelect
+                      label={`Needle size row ${index + 1}`}
                       value={row.needleSize}
+                      options={NEEDLE_SIZE_OPTIONS}
                       readOnly={readOnly}
-                      onChange={(e) => setRowField(index, "needleSize", e.target.value)}
-                      className={cellInput}
+                      onChange={(v) => setRowField(index, "needleSize", v)}
                     />
                   </td>
                   <td className={`${gridLine} px-0.5`}>
-                    <input
-                      type="time"
-                      aria-label={`Needle change time row ${index + 1}`}
+                    <TimeInput12h
+                      label={`Needle change time row ${index + 1}`}
                       value={row.needleChangeTime}
                       readOnly={readOnly}
-                      onChange={(e) => setRowField(index, "needleChangeTime", e.target.value)}
+                      onChange={(v) => setRowField(index, "needleChangeTime", v)}
                       className={cellInput}
                     />
                   </td>
@@ -642,14 +683,17 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
                         <input
                           type="number"
                           min="0"
+                          max={MAX_SLOT_VALUE}
                           step="1"
                           inputMode="numeric"
                           aria-label={`${label} row ${index + 1}`}
                           value={row.slots[slot] ?? ""}
                           readOnly={readOnly}
                           onKeyDown={blockNonDigitKey}
+                          // selected on entry, so typing a digit replaces the one already there
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setRowSlot(index, slot, e.target.value)}
-                          className={cellInput}
+                          className={`${slotInput} ${slotTone(row.slots[slot])}`}
                         />
                         {Number(row.slots[slot]) > 0 && (() => {
                           const reasons = row.slotDefects[slot] || [];
@@ -686,9 +730,9 @@ export default function InlineQualityReportForm({ id = "", readOnly = false, onC
                   <td className={`${gridLine} px-0.5`}>
                     <input
                       aria-label={`Fault row ${index + 1}`}
-                      value={row.fault}
-                      readOnly={readOnly}
-                      onChange={(e) => setRowField(index, "fault", e.target.value.toUpperCase())}
+                      title="Filled from the defect reasons of the hourly entries"
+                      value={faultOf(row)}
+                      readOnly
                       className={cellInput}
                     />
                   </td>

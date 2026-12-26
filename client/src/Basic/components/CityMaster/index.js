@@ -74,7 +74,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
         setState("");
         childRecord.current = 0;
       } else {
-        setReadOnly(true);
         setName(data?.name || "");
         setCode(data?.code || "");
         setActive(data?.active ?? false);

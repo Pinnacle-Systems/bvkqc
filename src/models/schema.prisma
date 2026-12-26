@@ -187,6 +187,8 @@ model Employee {
   name                    String?
   email                   String?                        @unique
   regNo                   String?                        @unique
+  // Mandatory on the Employee Master screen; nullable because older employees do not have one yet.
+  biometricNo             String?                        @unique
   chamberNo               String?
   department              Department?                    @relation(fields: [departmentId], references: [id])
   departmentId            Int?
@@ -1263,7 +1265,8 @@ model InlineQualityReportRow {
   needleType       String?
   needleSize       String?
   needleChangeTime String?
-  fault            String?
+  // Codes of the row's hourly defects joined with "/"
+  fault            String?                @db.Text
   capDefectId      Int?
   CapDefect        Defect?                @relation("InlineQualityRowCap", fields: [capDefectId], references: [id], onDelete: Restrict)
   Slots            InlineQualityRowSlot[]

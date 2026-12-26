@@ -118,7 +118,6 @@ export default function Form() {
         setCode("");
         setActive(true);
       } else {
-        setReadOnly(true);
         setName(data?.name || "");
         setCode(data?.code || "");
         setActive(data?.active ?? true);

@@ -51,7 +51,6 @@ export default function Form() {
     const syncFormWithDb = useCallback(
         (data) => {
             if (id) {
-                setReadOnly(true);
                 setTo(data?.to ? moment.utc(data.to).format('YYYY-MM-DD') : "");
                 setFrom(data?.from ? moment.utc(data.from).format('YYYY-MM-DD') : "");
                 setActive(id ? (data?.active ? data.active : false) : true);
@@ -87,6 +86,7 @@ export default function Form() {
     const handleSubmitCustom = async (callback, data, text) => {
         try {
             let returnData = await callback(data).unwrap();
+            setReadOnly(true); // the saved record stays open: lock it, so the next one is not typed over it
             setId(returnData.data.id)
             syncFormWithDb(undefined)
             toast.success(text + "Successfully");
@@ -166,6 +166,7 @@ export default function Form() {
                     searchValue={searchValue}
                     setSearchValue={setSearchValue}
                     onDataClick={onDataClick}
+                    setReadOnly={setReadOnly}
                     // setOpenTable={setOpenTable}
                     tableHeaders={tableHeaders}
                     tableDataNames={tableDataNames}

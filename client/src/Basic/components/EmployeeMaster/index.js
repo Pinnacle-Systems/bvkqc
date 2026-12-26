@@ -73,6 +73,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
   const [id, setId] = useState("");
   const [panNo, setPanNo] = useState("");
   const [name, setName] = useState("");
+  const [biometricNo, setBiometricNo] = useState("");
   const [fatherName, setFatherName] = useState("");
   const [dob, setDob] = useState("");
   const [chamberNo, setChamberNo] = useState("");
@@ -182,6 +183,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
         setReadOnly(false);
         setPanNo("");
         setName("");
+        setBiometricNo("");
         setFatherName("");
         setDob("");
         setChamberNo("");
@@ -217,9 +219,9 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
         setRejoinReason("");
         return;
       }
-      setReadOnly(true);
       setPanNo(data?.panNo || "");
       setName(data?.name || "");
+      setBiometricNo(data?.biometricNo || "");
       setFatherName(data?.fatherName || "");
       setDob(data?.dob ? moment.utc(data?.dob).format("YYYY-MM-DD") : "");
       setChamberNo(data?.chamberNo || "");
@@ -280,6 +282,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
     branchId,
     panNo,
     name,
+    biometricNo: biometricNo.trim(),
     fatherName,
     dob,
     chamberNo,
@@ -317,6 +320,8 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
 
 
 
+  // Returns true once saved. On a refusal (e.g. a repeated Bio Metric Number) it shows why and returns
+  // false, so the form stays open with what was typed.
   const handleSubmitCustom = async (callback, data, text) => {
     try {
       let returnData;
@@ -334,6 +339,11 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
       } else {
         returnData = await callback(formData).unwrap();
       }
+      if (returnData?.statusCode === 1) {
+        toast.error(returnData?.message || "Something went wrong!");
+        return false;
+      }
+      setReadOnly(true); // the saved record stays open: lock it, so the next one is not typed over it
       setId(returnData.data.id);
       if (text === "Added" && onSaved && returnData.data.id) onSaved(returnData.data.id);
       toast.success(text + "Successfully");
@@ -351,8 +361,10 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
         type: `CityMaster/invalidateTags`,
         payload: ["City/State Name"],
       });
+      return true;
     } catch (error) {
-      console.log("handle");
+      toast.error(error?.data?.message || "Something went wrong!");
+      return false;
     }
   };
   console.log(employeeCategoryList?.data,"employeeCategoryList?.data")
@@ -380,11 +392,10 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
       if (!await confirmSave(Boolean(id))) return;
   
       try {
-        if (id) {
-          await handleSubmitCustom(updateData, data, "Updated");
-        } else {
-          await handleSubmitCustom(addData, data, "Added");
-        }
+        const saved = id
+          ? await handleSubmitCustom(updateData, data, "Updated")
+          : await handleSubmitCustom(addData, data, "Added");
+        if (!saved) return;
         if (!exitAfterSave) {
           onNew();  
         } else {
@@ -451,6 +462,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
     setSearchValue("");
      setPanNo("");
         setName("");
+        setBiometricNo("");
         setFatherName("");
         setDob("");
         setChamberNo("");
@@ -515,6 +527,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
     { key: "sno", header: "S.No", width: 60, type: "sno" },
     { key: "regNo", header: "Employee Id", width: 130, type: "text", searchable: true },
     { key: "name", header: "Employee name", width: 220, type: "text", searchable: true },
+    { key: "biometricNo", header: "Bio Metric Number", width: 150, type: "text", searchable: true },
     { key: "categoryName", header: "Employee Category", width: 190, type: "text", searchable: true },
     { key: "gender", header: "Gender", width: 90, type: "text", searchable: true },
     { key: "mobile", header: "Contact", width: 130, type: "text", searchable: true },
@@ -546,10 +559,7 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
   const validateRequired = () => {
     const newErrors = {};
     if (!String(name || "").trim()) newErrors.name = "Name is required";
-    if (!gender) newErrors.gender = "Gender is required";
-    if (!employeeCategory) newErrors.employeeCategory = "Employee Category is required";
-    if (!department) newErrors.department = "Department is required";
-    if (!String(mobile || "").trim()) newErrors.mobile = "Mobile No is required";
+    if (!biometricNo.trim()) newErrors.biometricNo = "Bio Metric Number is required";
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -617,7 +627,10 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
               {allData?.data?.map((employee, index) => (
                 <div
                   key={index}
-                  onClick={() => onDataClick(employee.id)}
+                  onClick={() => {
+                    onDataClick(employee.id);
+                    setReadOnly(true);
+                  }}
                   className={`border rounded-lg text-bold overflow-hidden transition-all duration-200 hover:shadow-md cursor-pointer ${
                     employee?.active ? "border-green-200" : "border-red-200"
                   }`}
@@ -784,6 +797,16 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                   onKeyDown={(e) => handleKeyNext(e, input2Ref)}
                 />
                 {errors.name && <span className="text-red-500 text-xs ml-1">{errors.name}</span>}
+
+                {/* never locked by child records: employees added before this field still need their number */}
+                <TextInput
+                  name="Bio Metric Number"
+                  value={biometricNo}
+                  setValue={setBiometricNo}
+                  required={true}
+                  readOnly={readOnly}
+                />
+                {errors.biometricNo && <span className="text-red-500 text-xs ml-1">{errors.biometricNo}</span>}
                 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -793,7 +816,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                       options={genderList}
                       value={gender}
                       setValue={setGender}
-                      required
                       readOnly={readOnly}
                       disabled={childRecord.current > 0}
                     />
@@ -870,7 +892,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                     )}
                     value={employeeCategory}
                     setValue={(value) => setEmployeeCategory(value)}
-                    required={true}
                     readOnly={readOnly}
                     disabled={childRecord.current > 0}
                   />
@@ -893,7 +914,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
                     value={department}
                     setValue={setDepartment}
                     readOnly={readOnly}
-                    required={true}
                     disabled={childRecord.current > 0}
                   />
                   {errors.department && <span className="text-red-500 text-xs ml-1">{errors.department}</span>}
@@ -1017,7 +1037,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
     value={mobile}
     width="w-24" // Tailwind class to reduce width
     setValue={setMobile}
-    required={true}
     readOnly={readOnly}
     disabled={childRecord.current > 0}
   />

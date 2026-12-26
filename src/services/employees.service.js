@@ -39,6 +39,11 @@ async function getPaginated(req) {
                     },
                 },
                 {
+                    biometricNo: {
+                        contains: searchKey,
+                    },
+                },
+                {
                     EmployeeCategory: {
                         name: {
                             contains: searchKey,
@@ -67,6 +72,11 @@ async function getPaginated(req) {
                 },
                 {
                     regNo: {
+                        contains: searchKey,
+                    },
+                },
+                {
+                    biometricNo: {
                         contains: searchKey,
                     },
                 },
@@ -203,6 +213,11 @@ async function getSearch(req) {
                     },
                 },
                 {
+                    biometricNo: {
+                        contains: searchKey,
+                    },
+                },
+                {
                     department: {
                         name: {
                             contains: searchKey,
@@ -229,17 +244,26 @@ async function getSearch(req) {
     return { statusCode: 0, data: rows.map((item) => exclude({ ...item }, ["image"])) };
 }
 
+// Only these two are mandatory. Returns the error response, or null when both are filled.
+function checkRequired({ name, biometricNo }) {
+    if (!String(name ?? "").trim()) return { statusCode: 1, message: "Name is required" };
+    if (!String(biometricNo ?? "").trim()) return { statusCode: 1, message: "Bio Metric Number is required" };
+    return null;
+}
+
 async function create(req) {
     const image = req.file
     const { branchId, name, email, chamberNo, joiningDate, fatherName, dob, gender, maritalStatus, bloodGroup,
         panNo, consultFee, salaryPerMonth, commissionCharges, mobile, accountNo, ifscNo, branchName, degree,
         specialization, localAddress, localCity, localPincode, permAddress, permCity,regNo,leavingDate,
-        permPincode, department, employeeCategoryId, permanent, active } = await req.body
+        permPincode, department, employeeCategoryId, permanent, active, biometricNo } = await req.body
+    const invalid = checkRequired(req.body);
+    if (invalid) return invalid;
 
     const data = await prisma.employee.create(
         {
             data: {
-                name, email : email ? email : null, regNo:regNo ? regNo : null,
+                name, biometricNo: String(biometricNo).trim(), email : email ? email : null, regNo:regNo ? regNo : null,
                 chamberNo : chamberNo ? chamberNo : null , 
                 fatherName : fatherName ? fatherName : null, dob: dob ? new Date(dob) : undefined, joiningDate: joiningDate ? new Date(joiningDate) : undefined, 
                 gender : gender ? gender : null, maritalStatus  :maritalStatus ? maritalStatus : null,
@@ -266,7 +290,9 @@ async function update(id, req) {
     const { name, email, regNo, chamberNo, joiningDate, fatherName, dob, gender, maritalStatus, bloodGroup,
         panNo, consultFee, salaryPerMonth, commissionCharges, mobile, accountNo, ifscNo, branchName, degree,
         specialization, localAddress, localCity, localPincode, permAddress, permCity, permPincode, department, employeeCategoryId, active,
-        leavingReason, leavingDate, canRejoin, rejoinReason, isDeleteImage,branchId } = await req.body
+        leavingReason, leavingDate, canRejoin, rejoinReason, isDeleteImage,branchId, biometricNo } = await req.body
+    const invalid = checkRequired(req.body);
+    if (invalid) return invalid;
     const dataFound = await prisma.employee.findFirst({
         where: {
             id: parseInt(id),
@@ -280,12 +306,12 @@ async function update(id, req) {
         },
         data:
         {
-            name, email : email ? email : null, regNo:regNo ? regNo : null,
+            name, biometricNo: String(biometricNo).trim(), email : email ? email : null, regNo:regNo ? regNo : null,
              chamberNo : chamberNo ? chamberNo : null , 
              fatherName : fatherName ? fatherName : null, dob: dob ? new Date(dob) : undefined, joiningDate: joiningDate ? new Date(joiningDate) : undefined, 
              gender : gender ? gender : null, maritalStatus  :maritalStatus ? maritalStatus : null,
             bloodGroup : bloodGroup ?  bloodGroup : null ,
-             panNo : panNo ? panNo : null, consultFee, salaryPerMonth, commissionCharges, mobile: mobile ? parseInt(mobile) : undefined, accountNo: accountNo ? accountNo : null,
+             panNo : panNo ? panNo : null, consultFee, salaryPerMonth, commissionCharges, mobile: mobile ? parseInt(mobile) : null, accountNo: accountNo ? accountNo : null,
             ifscNo, branchName, degree, specialization, localAddress,
             image: image ? image.buffer : (removeImage ? null : undefined),
             localCityId: localCity ? parseInt(localCity) : undefined,

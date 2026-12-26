@@ -1134,6 +1134,10 @@ export const SearchableDropdown = ({
   // (e.g. a colour chip before the colour name). option.searchText, when given, is what the search
   // box matches instead of option.show.
   renderOption = null,
+  // optional: names the button for screen readers where there is no visible label (grid cells)
+  ariaLabel = undefined,
+  // optional: the opened list is at least this wide (px), for buttons in very narrow cells
+  minListWidth = 0,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -1164,8 +1168,8 @@ export const SearchableDropdown = ({
     const extra = SEARCH_BOX_HEIGHT + (hasAddNew ? (touch ? 44 : 32) : 0);
     const openUp = below < listMaxHeight + extra && above > below;
     // A narrow grid cell still gets a list wide enough to read and tap; it stays inside the window.
-    const width = touch ? Math.min(Math.max(rect.width, TOUCH_MIN_WIDTH), window.innerWidth - 16) : rect.width;
-    const left = touch ? Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) : rect.left;
+    const width = touch ? Math.min(Math.max(rect.width, TOUCH_MIN_WIDTH), window.innerWidth - 16) : Math.max(rect.width, minListWidth);
+    const left = touch || width > rect.width ? Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) : rect.left;
     setPos({
       top: openUp ? undefined : rect.bottom + 2,
       bottom: openUp ? window.innerHeight - rect.top + 2 : undefined,
@@ -1269,6 +1273,7 @@ export const SearchableDropdown = ({
         ref={buttonRef}
         type="button"
         disabled={isDisabled}
+        aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={() => (isOpen ? close() : open())}

@@ -1,6 +1,12 @@
 import { Prisma } from '@prisma/client'
 import { get as _get, getPaginated as _getPaginated, getOne as _getOne, getSearch as _getSearch, create as _create, update as _update, remove as _remove } from '../services/employees.service.js';
 
+// "Employee_biometricNo_key" -> the message shown when that unique field is repeated
+function duplicateMessage(error) {
+    const field = String(error.meta?.target ?? "").split("_")[1] ?? "";
+    return `${field === "biometricNo" ? "Bio Metric Number" : field.toUpperCase()} Already exists`;
+}
+
 async function get(req, res, next) {
     try {
         res.json(await _get(req));
@@ -46,7 +52,7 @@ async function create(req, res, next) {
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
             if (error.code === 'P2002') {
                 res.statusCode = 200;
-                res.json({ statusCode: 1, message: `${error.meta.target.split("_")[1].toUpperCase()} Already exists` })
+                res.json({ statusCode: 1, message: duplicateMessage(error) })
                 console.log(res.statusCode)
             } else {
                 res.json({ statusCode: 1, message: error.message })
@@ -66,9 +72,13 @@ async function update(req, res, next) {
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
             if (error.code === 'P2002') {
                 res.statusCode = 200;
-                res.send({ statusCode: 1, message: `${error.meta.target.split("_")[1].toUpperCase()} Already exists` })
+                res.send({ statusCode: 1, message: duplicateMessage(error) })
                 console.log(res.statusCode)
+            } else {
+                res.json({ statusCode: 1, message: error.message })
             }
+        } else {
+            res.json({ statusCode: 1, message: error.message })
         }
     }
 }

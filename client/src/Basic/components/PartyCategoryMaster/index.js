@@ -57,7 +57,6 @@ export default function Form() {
                 setCode("");
                 setActive(id ? (data?.active ?? true) : false);
             } else {
-                setReadOnly(true);
                 setName(data?.name || "");
                 setCode(data?.code || "");
                 setActive(id ? (data?.active ?? false) : true);
@@ -84,6 +83,7 @@ export default function Form() {
     const handleSubmitCustom = async (callback, data, text) => {
         try {
             let returnData = await callback(data).unwrap();
+            setReadOnly(true); // the saved record stays open: lock it, so the next one is not typed over it
             setId(returnData.data.id)
             toast.success(text + "Successfully");
 
@@ -168,6 +168,7 @@ export default function Form() {
                     searchValue={searchValue}
                     setSearchValue={setSearchValue}
                     onDataClick={onDataClick}
+                    setReadOnly={setReadOnly}
                     // setOpenTable={setOpenTable}
                     tableHeaders={tableHeaders}
                     tableDataNames={tableDataNames}

@@ -4,7 +4,9 @@ import { ToastContainer } from "react-toastify";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import store from "../../../redux/store";
 import inlineQualityReportApi from "../../../redux/services/InlineQualityReportService";
+import defectMasterApi from "../../../redux/services/DefectMasterService";
 import { ConfirmDialogHost } from "../../../ReusableComponents/ConfirmDialog";
+import TimeInput12h, { formatTime12h } from "./TimeInput12h";
 import InlineQualityReport from "./index";
 
 jest.mock("react-secure-storage", () => ({
@@ -57,7 +59,7 @@ const PROCESSES = [
 ];
 const DEFECTS = [
   { id: 1, name: "RAW EDGE", active: true, DefectGroup: { id: 3, name: "CAP" } },
-  { id: 3, name: "DROP STITCHES", active: true, DefectGroup: { id: 4, name: "INLINE QUALITY" } },
+  { id: 3, name: "DROP STITCHES", code: "DS", active: true, DefectGroup: { id: 4, name: "INLINE QUALITY" } },
   { id: 4, name: "FABRIC DEFECTS", active: true, DefectGroup: { id: 3, name: "CAP" } },
   { id: 11, name: "MACHINE POWER ISSUE", active: true, DefectGroup: { id: 4, name: "INLINE QUALITY" } },
   { id: 12, name: "NO GROUP DEFECT", active: true, DefectGroup: null },
@@ -82,8 +84,8 @@ const SAVED = {
   rows: [
     {
       id: 7, machineId: 1, operatorId: 10, operationId: 5, spi: "10", needleType: "S/N", needleSize: "9",
-      needleChangeTime: "11:10", fault: "SB", capDefectId: 4, slots: { 1: 3, 4: 0, 8: 12 },
-      slotDefects: { 1: [{ defectId: 3, count: 3 }], 8: [{ defectId: 3, count: 12 }] },
+      needleChangeTime: "11:10", fault: "SB", capDefectId: 4, slots: { 1: 3, 4: 0, 8: 7 },
+      slotDefects: { 1: [{ defectId: 3, count: 3 }], 8: [{ defectId: 3, count: 7 }] },
     },
   ],
 };
@@ -170,6 +172,11 @@ const choose = async (placeholder, option, index = 0) => {
   fireEvent.click(screen.getAllByText(placeholder)[index]);
   fireEvent.click(await screen.findByText(option, { selector: "li" }));
 };
+// The SPI / needle dropdowns of a row, by their label.
+const pickCell = async (label, option) => {
+  fireEvent.click(screen.getByLabelText(label));
+  fireEvent.click(await screen.findByText(option, { selector: "li" }));
+};
 const optionsOf = async (placeholder, index = 0) => {
   fireEvent.click(screen.getAllByText(placeholder)[index]);
   await waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeTruthy());
@@ -202,7 +209,7 @@ test("Add screen: header sections, 18 grid columns, today's date, dynamic filter
   fireEvent.click(await screen.findByText("+ Add New Report"));
   expect(await screen.findByText("Add New Report", { selector: "span" })).toBeTruthy();
 
-  ["IO No", "Product", "Buyer Name"].forEach((p) => expect(screen.getByPlaceholderText(p)).toBeTruthy());
+  ["PO No", "Product", "Buyer Name"].forEach((p) => expect(screen.getByPlaceholderText(p)).toBeTruthy());
   // Style and Colour are dropdowns fed by Style Master / Color Master
   expect(screen.getByText("Select style")).toBeTruthy();
   expect(screen.getByText("Select colour")).toBeTruthy();
@@ -253,16 +260,18 @@ test("Add Row / Delete Row keep S.No in step", async () => {
   expect(snos).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
 });
 
-test("Time-slot boxes take whole numbers only, are independent, and work on rows added later", async () => {
+test("Time-slot boxes take 0 to 7 only, are independent, and work on rows added later", async () => {
   renderScreen();
   fireEvent.click(await screen.findByText("+ Add New Report"));
   await screen.findByText("Add Row");
 
   const box = (label, row) => screen.getByLabelText(`${label} row ${row}`);
-  fireEvent.change(box("8:30 - 9:30", 1), { target: { value: "12" } });
+  fireEvent.change(box("8:30 - 9:30", 1), { target: { value: "5" } });
+  fireEvent.change(box("8:30 - 9:30", 1), { target: { value: "8" } }); // ignored
+  fireEvent.change(box("8:30 - 9:30", 1), { target: { value: "12" } }); // ignored
   fireEvent.change(box("9:30 - 10:30", 1), { target: { value: "-5" } }); // ignored
   fireEvent.change(box("10:45 - 11:45", 1), { target: { value: "2.5" } }); // ignored
-  expect(box("8:30 - 9:30", 1).value).toBe("12");
+  expect(box("8:30 - 9:30", 1).value).toBe("5");
   expect(box("9:30 - 10:30", 1).value).toBe("");
   expect(box("10:45 - 11:45", 1).value).toBe("");
 
@@ -277,7 +286,7 @@ test("Time-slot boxes take whole numbers only, are independent, and work on rows
   // each cell is independent
   fireEvent.change(box("9:30 - 10:30", 1), { target: { value: "7" } });
   fireEvent.change(box("8:30 - 9:30", 2), { target: { value: "4" } });
-  expect(box("8:30 - 9:30", 1).value).toBe("12");
+  expect(box("8:30 - 9:30", 1).value).toBe("5");
   expect(box("9:30 - 10:30", 1).value).toBe("7");
   expect(box("8:30 - 9:30", 2).value).toBe("4");
   expect(box("9:30 - 10:30", 2).value).toBe("");
@@ -285,8 +294,8 @@ test("Time-slot boxes take whole numbers only, are independent, and work on rows
   // a row added with Add Row has its own eight boxes
   fireEvent.click(screen.getByText("Add Row"));
   expect(document.querySelectorAll('tbody tr:last-child input[type="number"]')).toHaveLength(8);
-  fireEvent.change(box("4:45 - 5:30", 11), { target: { value: "9" } });
-  expect(box("4:45 - 5:30", 11).value).toBe("9");
+  fireEvent.change(box("4:45 - 5:30", 11), { target: { value: "6" } });
+  expect(box("4:45 - 5:30", 11).value).toBe("6");
   expect(box("4:45 - 5:30", 10).value).toBe("");
 });
 
@@ -305,7 +314,7 @@ test("Validation: required header fields, at least one row, complete rows; nothi
   expect(await screen.findByText("Add at least one machine row")).toBeTruthy();
 
   // a half-filled row names the row number
-  fireEvent.change(screen.getAllByLabelText("SPI row 3")[0], { target: { value: "12" } });
+  await pickCell("SPI row 3", "12");
   fireEvent.click(screen.getByText("Save"));
   expect(await screen.findByText("Row 3: Machine No, Operator Name and Operation Name are required")).toBeTruthy();
 
@@ -316,7 +325,7 @@ test("Save: confirmation popup, then POST of the header and only the filled rows
   renderScreen();
   fireEvent.click(await screen.findByText("+ Add New Report"));
   await pickFrom("Style", "CRC-123");
-  fireEvent.change(screen.getByPlaceholderText("IO No"), { target: { value: "io-9" } });
+  fireEvent.change(screen.getByPlaceholderText("PO No"), { target: { value: "io-9" } });
   await pickFrom("Colour", "WHITE");
   fireEvent.change(screen.getByPlaceholderText("Product"), { target: { value: "t-shirt" } });
   fireEvent.change(screen.getByPlaceholderText("Buyer Name"), { target: { value: "skechers" } });
@@ -326,13 +335,13 @@ test("Save: confirmation popup, then POST of the header and only the filled rows
   await choose("Select machine", "MN1 - MACHINE 1");
   await choose("Select operator", "SAGAR");
   await choose("Select operation", "COLLER ATTACH");
-  fireEvent.change(screen.getByLabelText("SPI row 1"), { target: { value: "10" } });
-  fireEvent.change(screen.getByLabelText("Needle type row 1"), { target: { value: "s/n" } });
-  fireEvent.change(screen.getByLabelText("Needle size row 1"), { target: { value: "9" } });
-  fireEvent.change(screen.getByLabelText("Needle change time row 1"), { target: { value: "11:10" } });
+  await pickCell("SPI row 1", "10");
+  await pickCell("Needle type row 1", "S/N");
+  await pickCell("Needle size row 1", "9");
+  await pickCell("Needle change time row 1 hour", "11");
+  await pickCell("Needle change time row 1 minute", "10");
   fireEvent.change(screen.getByLabelText("8:30 - 9:30 row 1"), { target: { value: "3" } });
   fireEvent.change(screen.getByLabelText("4:45 - 5:30 row 1"), { target: { value: "0" } }); // 0 is an entry too
-  fireEvent.change(screen.getByLabelText("Fault row 1"), { target: { value: "sb" } });
   await choose("Select CAP", "FABRIC DEFECTS");
 
   // the 3 in 8:30 - 9:30 needs its defect reasons: saving is refused until they are entered
@@ -368,7 +377,7 @@ test("Save: confirmation popup, then POST of the header and only the filled rows
   expect(bodies[0].rows).toEqual([
     {
       machineId: 1, operatorId: 10, operationId: 5, spi: "10", needleType: "S/N", needleSize: "9",
-      needleChangeTime: "11:10", fault: "SB", capDefectId: 4, slots: { 1: 3, 8: 0 }, slotDefects: { 1: [{ defectId: 3, count: 3 }] },
+      needleChangeTime: "11:10", fault: "DS", capDefectId: 4, slots: { 1: 3, 8: 0 }, slotDefects: { 1: [{ defectId: 3, count: 3 }] },
     },
   ]);
 
@@ -395,10 +404,12 @@ test("Edit loads the saved report and rows, then PUTs the change", async () => {
   expect(screen.getByText("COLLER ATTACH")).toBeTruthy();
   expect(screen.getByLabelText("8:30 - 9:30 row 1").value).toBe("3"); // slot 1
   expect(screen.getByLabelText("11:45 - 12:45 row 1").value).toBe("0"); // slot 4 (a saved 0 shows)
-  expect(screen.getByLabelText("4:45 - 5:30 row 1").value).toBe("12"); // slot 8
+  expect(screen.getByLabelText("4:45 - 5:30 row 1").value).toBe("7"); // slot 8
   expect(screen.getByLabelText("9:30 - 10:30 row 1").value).toBe(""); // nothing entered
-  expect(screen.getByDisplayValue("11:10")).toBeTruthy();
-  expect(screen.getByDisplayValue("SB")).toBeTruthy();
+  expect(screen.getByLabelText("Needle change time row 1 hour").textContent).toBe("11");
+  expect(screen.getByLabelText("Needle change time row 1 minute").textContent).toBe("10");
+  expect(screen.getByLabelText("Needle change time row 1 AM/PM").textContent).toBe("AM");
+  await waitFor(() => expect(screen.getByLabelText("Fault row 1").value).toBe("DS"));
   // the saved row, then blank rows up to 10
   expect(document.querySelectorAll("tbody tr")).toHaveLength(10);
 
@@ -410,7 +421,7 @@ test("Edit loads the saved report and rows, then PUTs the change", async () => {
   await waitFor(() => expect(calls).toContain("PUT /inlineQualityReport/1"));
   expect(bodies[0]).toMatchObject({ product: "POLO", style: "CRC-123", lineId: 1 });
   expect(bodies[0].rows).toHaveLength(1);
-  expect(bodies[0].rows[0]).toMatchObject({ machineId: 1, operatorId: 10, operationId: 5, slots: { 1: 3, 4: 0, 8: 12 }, capDefectId: 4 });
+  expect(bodies[0].rows[0]).toMatchObject({ machineId: 1, operatorId: 10, operationId: 5, slots: { 1: 3, 4: 0, 8: 7 }, capDefectId: 4 });
 });
 
 test("View is read-only: no Save, no Add Row, inputs locked; Edit makes it editable", async () => {
@@ -423,7 +434,8 @@ test("View is read-only: no Save, no Add Row, inputs locked; Edit makes it edita
   expect(screen.queryByText("Add Row")).toBeNull();
   expect(screen.queryByLabelText("Delete row 1")).toBeNull();
   expect(fieldButton("Style").disabled).toBe(true);
-  expect(screen.getByLabelText("SPI row 1").readOnly).toBe(true);
+  expect(screen.getByLabelText("SPI row 1").disabled).toBe(true);
+  expect(screen.getByLabelText("Needle change time row 1").value).toBe("11:10 AM");
   expect(screen.getByLabelText("8:30 - 9:30 row 1").readOnly).toBe(true);
 
   fireEvent.click(screen.getByText("Edit"));
@@ -583,18 +595,132 @@ test("Edit keeps every saved row when there are more than 10, and Update does no
     renderScreen();
     await screen.findByText("T-SHIRT");
     fireEvent.click(screen.getAllByTitle("Edit")[0]);
-    expect(await screen.findByDisplayValue("SPI12")).toBeTruthy();
+    expect(await screen.findByText("SPI12")).toBeTruthy();
     expect(document.querySelectorAll("tbody tr")).toHaveLength(12); // none dropped, none added
 
     fireEvent.click(popupButton("Add Row"));
     expect(document.querySelectorAll("tbody tr")).toHaveLength(13);
-    expect(screen.getByDisplayValue("SPI1")).toBeTruthy(); // earlier values untouched
+    expect(screen.getByText("SPI1")).toBeTruthy(); // earlier values untouched
 
     fireEvent.click(screen.getByText("Update"));
     fireEvent.click(await screen.findByText("Yes, Update"));
     await waitFor(() => expect(calls).toContain("PUT /inlineQualityReport/1"));
     expect(calls.filter((c) => c === "POST /inlineQualityReport")).toHaveLength(0); // no duplicate report
     expect(bodies[0].rows).toHaveLength(12); // the blank 13th row is not sent
+  } finally {
+    SAVED.rows = original;
+  }
+});
+
+const openAdd = async () => {
+  renderScreen();
+  fireEvent.click(await screen.findByText("+ Add New Report"));
+  await screen.findByText("Add Row");
+};
+const choices = async (label) => {
+  fireEvent.click(screen.getByLabelText(label));
+  await screen.findByRole("listbox");
+  const shown = screen.getAllByRole("option").map((o) => o.textContent);
+  fireEvent.click(screen.getByLabelText(label)); // close it again
+  return shown;
+};
+
+test("SPI, Needle Size and Needle Type offer the fixed choices", async () => {
+  await openAdd();
+  expect(await choices("SPI row 1")).toEqual(["10", "11", "12", "13", "14"]);
+  expect(await choices("Needle size row 1")).toEqual(["7", "8", "9", "10", "11", "12"]);
+  expect(await choices("Needle type row 1")).toEqual([
+    "O/L", "S/N", "F/L", "F/S", "Button Hole", "Button", "Bartack", "M/N Chain Stitch",
+  ]);
+  // a choice can be taken back
+  await pickCell("SPI row 1", "12");
+  expect(screen.getByLabelText("SPI row 1").textContent).toBe("12");
+  await pickCell("SPI row 1", "Clear");
+  expect(screen.getByLabelText("SPI row 1").textContent).toBe("Select");
+});
+
+test("Hourly cells: empty and 0 green, 1 - 2 yellow, 3 - 7 red", async () => {
+  await openAdd();
+  const box = screen.getByLabelText("8:30 - 9:30 row 1");
+  expect(box.className).toMatch(/bg-green-200/);
+  [["0", /bg-green-200/], ["1", /bg-yellow-300/], ["2", /bg-yellow-300/], ["3", /bg-red-500/], ["7", /bg-red-500/]].forEach(([value, tone]) => {
+    fireEvent.change(box, { target: { value } });
+    expect(box.value).toBe(value);
+    expect(box.className).toMatch(tone);
+  });
+});
+
+test("Needle Change Time is picked with AM/PM and kept on the 24 hour clock", async () => {
+  const Host = () => {
+    const [time, setTime] = React.useState("");
+    return <><TimeInput12h label="T" value={time} onChange={setTime} /><output>{time}</output></>;
+  };
+  render(<Host />);
+  const out = () => document.querySelector("output").textContent;
+  const set = (part, option) => pickCell(`T ${part}`, option);
+  await set("hour", "02");
+  expect(out()).toBe("14:00"); // afternoon by default
+  await set("minute", "30");
+  expect(out()).toBe("14:30");
+  await set("AM/PM", "AM");
+  expect(out()).toBe("02:30");
+  await set("hour", "12");
+  expect(out()).toBe("00:30");
+  await set("AM/PM", "PM");
+  expect(out()).toBe("12:30");
+  await set("hour", "Clear");
+  expect(out()).toBe("");
+  expect(["00:05", "12:00", "14:30", ""].map(formatTime12h)).toEqual(["12:05 AM", "12:00 PM", "02:30 PM", ""]);
+});
+
+test("Fault lists every hourly defect code once, and its column widens to show them all", async () => {
+  const original = SAVED.rows;
+  const extra = Array.from({ length: 6 }, (_, i) => ({
+    id: 50 + i, name: `DEFECT ${i}`, code: `CODE${i}`, active: true, DefectGroup: { id: 4, name: "INLINE QUALITY" },
+  }));
+  DEFECTS.push(...extra);
+  store.dispatch(defectMasterApi.util.resetApiState()); // drop the list an earlier test loaded
+  SAVED.rows = [
+    {
+      ...original[0],
+      slots: { 1: 3, 2: 7 },
+      slotDefects: {
+        1: [{ defectId: 3, count: 2 }, { defectId: 11, count: 1 }],
+        2: [{ defectId: 3, count: 1 }, ...extra.map((d) => ({ defectId: d.id, count: 1 }))],
+      },
+    },
+    { ...original[0], id: 8, spi: "9", slots: {}, slotDefects: {}, fault: "OLD TEXT" },
+  ];
+  try {
+    renderScreen();
+    await screen.findByText("T-SHIRT");
+    fireEvent.click(screen.getAllByTitle("Edit")[0]);
+    const text = "DS/MACHINE POWER ISSUE/CODE0/CODE1/CODE2/CODE3/CODE4/CODE5"; // the name where there is no code
+    await waitFor(() => expect(screen.getByLabelText("Fault row 1").value).toBe(text));
+    expect(screen.getByLabelText("Fault row 1").readOnly).toBe(true);
+    const cols = document.querySelectorAll("col");
+    expect(parseInt(cols[cols.length - 3].style.width)).toBeGreaterThan(text.length * 8);
+    // older values outside the new rules are kept
+    expect(screen.getByLabelText("Fault row 2").value).toBe("OLD TEXT");
+    expect(screen.getByLabelText("SPI row 2").textContent).toBe("9");
+  } finally {
+    SAVED.rows = original;
+    DEFECTS.splice(-extra.length);
+    store.dispatch(defectMasterApi.util.resetApiState());
+  }
+});
+
+test("An older hourly number above 7 still shows, and must be corrected before saving", async () => {
+  const original = SAVED.rows;
+  SAVED.rows = [{ ...original[0], slots: { 1: 12 }, slotDefects: { 1: [{ defectId: 3, count: 12 }] } }];
+  try {
+    renderScreen();
+    await screen.findByText("T-SHIRT");
+    fireEvent.click(screen.getAllByTitle("Edit")[0]);
+    await waitFor(() => expect(screen.getByLabelText("8:30 - 9:30 row 1").value).toBe("12"));
+    fireEvent.click(screen.getByText("Update"));
+    expect(await screen.findByText("Row 1, 8:30 - 9:30: the hourly entry must be from 0 to 7")).toBeTruthy();
+    expect(bodies).toHaveLength(0);
   } finally {
     SAVED.rows = original;
   }

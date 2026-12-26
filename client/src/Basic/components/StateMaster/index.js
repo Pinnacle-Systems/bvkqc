@@ -148,7 +148,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null 
       setGstNo("");
     } else {
       // When ID exists, it's an existing record
-      setReadOnly(true); // Start in read-only mode for existing records
       setName(data?.name || "");
       setCode(data?.code || "");
       setActive(data?.active ?? false);

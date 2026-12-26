@@ -31,7 +31,6 @@ export default function ExcessQty(){
      const syncFormWithDb = useCallback(
             (data) => {
                 if (id) {
-                    setReadOnly(true);
                     setQty(data?.qty)
                     setActive(data?.active)
                 }
@@ -46,6 +45,7 @@ export default function ExcessQty(){
         const handleSubmitCustom = async (callback, data, text) => {
             try {
                 let returnData = await callback(data).unwrap();
+                setReadOnly(true); // the saved record stays open: lock it, so the next one is not typed over it
                 setId(returnData.data.id)
                 // syncFormWithDb(undefined)
                 toast.success(text + "Successfully");
@@ -154,6 +154,7 @@ export default function ExcessQty(){
                                     // searchValue={searchValue}
                                     // setSearchValue={setSearchValue}
                                     onDataClick={onDataClick}
+                                    setReadOnly={setReadOnly}
                                     // setOpenTable={setOpenTable}
                                     tableHeaders={tableHeaders}
                                     tableDataNames={tableDataNames}

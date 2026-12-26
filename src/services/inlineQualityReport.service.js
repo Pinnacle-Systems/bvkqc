@@ -8,8 +8,8 @@ const fail = (message) => ({ statusCode: 1, message });
 
 // The sheet has one number column for each of these hourly windows (slot 1..8, see the paper report).
 const SLOT_COUNT = 8;
-// Largest number a slot may hold (a MySQL INT).
-const MAX_SLOT_COUNT = 2147483647;
+// Largest number an hourly slot may hold. Keep in step with MAX_SLOT_VALUE in the client form.
+const MAX_SLOT_COUNT = 7;
 
 const toInt = (value) => {
     const n = parseInt(value);
@@ -73,7 +73,7 @@ function readRows(rows) {
                 return { error: fail(`Row ${i + 1}: invalid time slot ${slot}`) };
             }
             if (!/^\d+$/.test(String(value)) || Number(value) > MAX_SLOT_COUNT) {
-                return { error: fail(`Row ${i + 1}: time slot ${slotNo} must be a whole number`) };
+                return { error: fail(`Row ${i + 1}: time slot ${slotNo} must be a whole number from 0 to ${MAX_SLOT_COUNT}`) };
             }
             slots.push({ slot: slotNo, count: Number(value), Defects: { create: [] } });
         }
@@ -92,7 +92,7 @@ function readRows(rows) {
                 if (seen.has(defectId)) return { error: fail(`Row ${i + 1}, slot ${slotNo}: a defect reason is repeated`) };
                 seen.add(defectId);
                 if (!/^\d+$/.test(String(reason?.count)) || Number(reason.count) < 1 || Number(reason.count) > MAX_SLOT_COUNT) {
-                    return { error: fail(`Row ${i + 1}, slot ${slotNo}: each defect reason needs a whole number above 0`) };
+                    return { error: fail(`Row ${i + 1}, slot ${slotNo}: each defect reason needs a whole number from 1 to ${MAX_SLOT_COUNT}`) };
                 }
                 total += Number(reason.count);
                 defectIds.add(defectId);

@@ -99,7 +99,6 @@ export default function ColorMaster({ startNew = false, onClose = null, onSaved 
         setActive(true);
         childRecord.current = 0;
       } else {
-        setReadOnly(true);
         setName(data?.name || "");
         setPantone(data?.pantone || "");
         setHex(data?.hex || "");

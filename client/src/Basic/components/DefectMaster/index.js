@@ -143,7 +143,6 @@ export default function Form({ startNew = false, onClose = null, onSaved = null,
         setActive(true);
         childRecord.current = 0;
       } else {
-        setReadOnly(true);
         setName(data?.name || "");
         setCode(data?.code || "");
         setDefectGroupId(data?.defectGroupId ?? "");

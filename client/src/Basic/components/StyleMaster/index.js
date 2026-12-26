@@ -64,7 +64,6 @@ export default function StyleMaster({ startNew = false, onClose = null, onSaved 
         setActive(true);
         childRecord.current = 0;
       } else {
-        setReadOnly(true);
         setStyleNo(data?.styleNo || "");
         setDescription(data?.description || "");
         setActive(data?.active ?? true);
